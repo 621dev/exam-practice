@@ -27,6 +27,7 @@ const files = {
   "/app.js": ["app.js", "text/javascript"],
   "/mock-exam.js": ["mock-exam.js", "text/javascript"],
   "/study.js": ["study.js", "text/javascript"],
+  "/learning.js": ["learning.js", "text/javascript"],
   "/ai.js": ["ai.js", "text/javascript"]
 };
 
@@ -58,12 +59,12 @@ function readProfile(input, old) {
   };
 }
 
-async function body(request) {
+async function body(request, limit = 32000) {
   request.setEncoding("utf8");
   let input = "";
   for await (const chunk of request) {
     input += chunk;
-    if (input.length > 32000) throw new Error("입력이 너무 큽니다.");
+    if (input.length > limit) throw new Error("입력이 너무 큽니다.");
   }
   return JSON.parse(input);
 }
@@ -173,9 +174,26 @@ const server = createServer(async (request, response) => {
       return json(response, JSON.parse(seed));
     }
     if (request.method === "GET" && path === "/api/settings") return json(response, publicSettings());
-    if (request.method === "POST" && ["/api/settings", "/api/ai"].includes(path)) {
+    if (request.method === "POST" && ["/api/settings", "/api/ai", "/api/backup"].includes(path)) {
       if (request.headers.origin !== origin || request.headers["content-type"]?.split(";")[0] !== "application/json") {
         return json(response, { error: "허용되지 않은 요청입니다." }, 403);
+      }
+      if (path === "/api/backup") {
+        const backup = await body(request, 12000000);
+        const target = new URL("learning-backup.json", directory);
+        if (backup.action === "read") {
+          const saved = await readFile(target, "utf8").catch((error) => {
+            if (error.code === "ENOENT") throw new Error("저장된 PC 백업이 없습니다.");
+            throw error;
+          });
+          return json(response, JSON.parse(saved));
+        }
+        if (backup.version !== 1 || !backup.data?.["exam-practice-v1"]?.entries) throw new Error("잘못된 백업입니다.");
+        await mkdir(directory, { recursive: true, mode: 0o700 });
+        const temp = new URL(randomUUID() + ".tmp", directory);
+        await writeFile(temp, JSON.stringify(backup), { mode: 0o600 });
+        await rename(temp, target);
+        return json(response, { saved: true });
       }
       const input = await body(request);
       if (path === "/api/ai") return json(response, await ask(input));

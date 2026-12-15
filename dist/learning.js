@@ -1,0 +1,246 @@
+"use strict";
+
+const subjects = ["C", "Java", "Python", "SQL", "이론"];
+const importKey = "exam-practice-import-v1";
+const ruleSpecs = {
+  window: ["분야별 평가 문항 수", 5, 1],
+  up: ["상승 기준 (%)", 80, 1, 100],
+  down: ["하락 기준 (%)", 35, 0, 99],
+  partial: ["부분 정답 배점", 0.5, 0, 1, 0.01],
+  theory: ["이론 출제 비율 (%)", 40, 0, 100],
+  retry: ["AI 오답 복습 확률 (%)", 30, 0, 100],
+  notes: ["노트 정리 주기", 5, 1]
+};
+const defaults = Object.fromEntries(Object.entries(ruleSpecs).map(([key, spec]) => [key, spec[1]]));
+function stored(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+let imported = stored(importKey) || [];
+let rules = { ...defaults, fixed: {}, ...stored("exam-practice-difficulty-v1")?.rules };
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function loadRuleFields() {
+  byId("rule-fields").replaceChildren(...Object.entries(ruleSpecs).map(([key, [label, , min, max, step]]) => {
+    const wrapper = element("label", label);
+    const input = document.createElement("input");
+    Object.assign(input, { type: "number", id: "rule-" + key, min, max: max ?? Number.MAX_SAFE_INTEGER, step: step || 1, required: true, value: rules[key] });
+    wrapper.append(input);
+    return wrapper;
+  }));
+  byId("level-fields").replaceChildren(...subjects.map((topic) => {
+    const label = element("label", topic);
+    const select = document.createElement("select");
+    select.id = "fixed-" + topic;
+    select.append(new Option("자동", ""), ...stages.map((name, index) => new Option(name, index)));
+    select.value = rules.fixed[topic] ?? "";
+    label.append(select);
+    return label;
+  }));
+}
+
+function readRuleFields() {
+  const next = { fixed: {} };
+  for (const key of Object.keys(ruleSpecs)) next[key] = byId("rule-" + key).valueAsNumber;
+  for (const topic of subjects) {
+    const value = byId("fixed-" + topic).value;
+    if (value !== "") next.fixed[topic] = Number(value);
+  }
+  return next;
+}
+
+function learningRows(session) {
+  const rows = (session?.history || []).filter((item) => grades.includes(item.grade)).map((item) => ({ ...item, source: "맞춤" }));
+  for (const [index, entry] of Object.entries(state.entries)) {
+    const item = questions[index];
+    if (!item || !["correct", "retry"].includes(entry.status)) continue;
+    rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", input: entry.answer, grade: statusNames[entry.status] });
+  }
+  if (exam?.submitted) mockQuestions.forEach((item, index) => {
+    const input = exam.answers[index];
+    const topic = ["C","Java","Python","C","Python","Java","SQL","SQL","SQL"][index] || "이론";
+    rows.push({ ...item, title: item.prompt, topic, input, number: index + 1, source: "모의고사", grade: isCorrect(item, input) ? "정답" : "오답" });
+  });
+  const existing = new Set(rows.filter((row) => row.source === "맞춤").map((row) => row.number));
+  return rows.concat(imported.filter((row) => !existing.has(row.number)));
+}
+
+function dashboard(rows, session) {
+  const counts = grades.map((grade) => rows.filter((row) => row.grade === grade).length);
+  const metrics = [["문항별 기록", rows.length], ...grades.map((grade, index) => [grade, counts[index]])];
+  if (session) metrics.push(["맞춤 누적 채점", session.counts.reduce((a, b) => a + b, 0)]);
+  byId("metrics").replaceChildren(...metrics.map(([name, count]) => {
+    const card = element("div", name);
+    card.className = "card";
+    card.append(element("strong", count + "문제"));
+    return card;
+  }));
+  const breakdown = byId("breakdown");
+  breakdown.replaceChildren();
+  if (!rows.length) breakdown.textContent = "문제를 채점하면 분야별 기록이 표시됩니다.";
+  for (const topic of new Set(rows.map((row) => row.topic))) {
+    const items = rows.filter((row) => row.topic === topic);
+    const right = items.filter((row) => row.grade === "정답").length;
+    const line = element("div", "");
+    line.className = "breakdown";
+    const bar = document.createElement("progress");
+    bar.max = items.length;
+    bar.value = right;
+    bar.setAttribute("aria-label", topic + " 정답률");
+    line.append(element("strong", topic), bar, element("span", Math.round(right / items.length * 100) + "% · " + right + "/" + items.length));
+    breakdown.append(line);
+  }
+  const weak = new Map();
+  for (const item of rows.filter((row) => row.grade !== "정답")) weak.set(item.title, (weak.get(item.title) || 0) + 1);
+  byId("weak-topics").textContent = [...weak].sort((a,b) => b[1]-a[1]).slice(0,5).map(([name,count]) => name + " · " + count + "회").join("\n") || "아직 복습할 기록이 없습니다.";
+  byId("level-history").textContent = subjects.map((topic) => {
+    const history = (session?.history || []).filter((item) => item.topic === topic).map((item) => item.level);
+    const current = stages[rules.fixed[topic] ?? session?.levels[topic]];
+    if (current) history.push(current);
+    return topic + "  " + (history.filter((value,index) => value !== history[index-1]).join(" → ") || "기록 없음");
+  }).join("\n");
+}
+
+function renderMistakes() {
+  const topic = byId("review-topic").value;
+  const grade = byId("review-grade").value;
+  const query = byId("review-query").value.trim().toLowerCase();
+  const items = learningRows(study || stored(studyKey)).filter((row) =>
+    row.grade !== "정답" && (!topic || topic === row.topic) && (!grade || grade === row.grade) &&
+    [row.title,row.input,row.prompt,row.answer,row.explain].join(" ").toLowerCase().includes(query));
+  byId("review-count").textContent = "복습할 문제 " + items.length + "개";
+  byId("mistakes").replaceChildren(...items.map((row) => {
+    const details = document.createElement("details");
+    details.append(element("summary", [row.source + " " + row.number + "번", row.topic, row.grade, row.title].join(" · ")));
+    for (const text of [row.prompt !== row.title && row.prompt, row.material, "내 답안  " + (row.input || "미작성"),
+      "정답  " + (row.answer || "기록 없음"), row.reason, row.explain]) {
+      if (text) details.append(element("p", text));
+    }
+    return details;
+  }));
+}
+
+function openLearning(name) {
+  for (const mode of ["topic","mock","study","dashboard","review"]) {
+    byId(mode + "-page").hidden = mode !== name;
+    byId(mode + "-mode").setAttribute("aria-pressed", mode === name);
+  }
+  state.mode = name;
+  save();
+  const session = study || stored(studyKey);
+  const rows = learningRows(session);
+  if (name === "dashboard") return dashboard(rows, session);
+  const topics = new Set(rows.filter((row) => row.grade !== "정답").map((row) => row.topic));
+  byId("review-topic").replaceChildren(new Option("전체", ""), ...Array.from(topics, (topic) => new Option(topic, topic)));
+  renderMistakes();
+}
+
+function parseMarkdown(text) {
+  const rows = [];
+  let header = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.includes("|")) continue;
+    const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((value) => value.trim().replaceAll("**",""));
+    if (cells.includes("결과") && cells.includes("번호")) { header = cells; continue; }
+    const cell = (key) => cells[header.indexOf(key)] || "";
+    const number = Number(cell("번호").replace(/번$/, ""));
+    const grade = cell("결과");
+    if (Number.isSafeInteger(number) && number > 0 && grades.includes(grade) && cell("분야") && cell("개념")) {
+      rows.push({ number, grade, source: "가져옴", topic: cell("분야"), title: cell("개념"), prompt: cell("문제"), input: cell("내 답안"), answer: cell("정답"), explain: cell("해설") });
+    }
+  }
+  return rows;
+}
+
+function backupKeys() { return [storageKey, studyKey, examKey, intervalKey, importKey]; }
+function snapshot() { return Object.fromEntries(backupKeys().map((key) => [key, stored(key)])); }
+
+function restore(data) {
+  const practice = data?.[storageKey];
+  const session = data?.[studyKey];
+  const attempt = data?.[examKey];
+  const config = data?.[intervalKey];
+  const validQuestion = (item) => item && ["title", "prompt", "answer", "explain"].every((key) => typeof item[key] === "string");
+  const validGrade = (item) => item && grades.includes(item.grade) && typeof item.title === "string" && typeof item.topic === "string";
+  const invalid = () => { throw new Error("학습 백업 파일의 항목을 확인하세요."); };
+  if (!backupKeys().every((key) => Object.hasOwn(data || {}, key))) invalid();
+  if (config && (!Number.isSafeInteger(config.interval) || config.interval < 1 || !Number.isSafeInteger(config.start) || config.start < 0)) invalid();
+  if (config?.rules) {
+    if (!config.rules.fixed || config.rules.down >= config.rules.up) invalid();
+    for (const [key, [, , min, max, step]] of Object.entries(ruleSpecs)) {
+      const value = config.rules[key];
+      if (!Number.isFinite(value) || value < min || value > (max ?? Number.MAX_SAFE_INTEGER) || (!step && !Number.isInteger(value))) invalid();
+    }
+  }
+  if (!practice?.entries || !Number.isInteger(practice.index) || practice.index < 0 ||
+      practice.index >= questions.length - (state.generated?.length || 0) + (practice.generated?.length || 0) ||
+      (practice.generated && (!Array.isArray(practice.generated) || !practice.generated.every(validQuestion))) ||
+      (session && (!Array.isArray(session.history) || !session.history.every(validQuestion) || !session.levels || !Array.isArray(session.counts) || (session.current && !validQuestion(session.current)))) ||
+      (attempt && (!Array.isArray(attempt.answers) || !attempt.answers.every((value) => typeof value === "string") || attempt.answers.length !== mockQuestions.length || !mockQuestions[attempt.index] || !Number.isFinite(attempt.deadline))) ||
+      (data[importKey] && (!Array.isArray(data[importKey]) || !data[importKey].every(validGrade)))) invalid();
+  if (!confirm("현재 학습 기록과 설정을 백업 내용으로 교체할까요?")) return;
+  const previous = snapshot();
+  function write(values) {
+    for (const key of backupKeys()) {
+      if (values[key] == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(values[key]));
+    }
+  }
+  try { write(data); } catch (error) { write(previous); throw error; }
+  location.reload();
+}
+
+byId("export-data").onclick = () => {
+  const content = JSON.stringify({ version: 1, data: snapshot() }, null, 2);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], {type:"application/json"}));
+  link.download = "exam-practice-" + new Date().toISOString().slice(0,10) + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+const picker = byId("data-file");
+byId("local-save").onclick = (event) => {
+  if (!confirm("현재 기록으로 이 PC의 학습 백업을 갱신할까요?")) return;
+  run(event.currentTarget, byId("data-status"), async () => {
+    await api("/api/backup", { version: 1, data: snapshot() });
+    return "프로젝트의 .local/learning-backup.json에 저장했습니다.";
+  });
+};
+byId("local-restore").onclick = (event) => {
+  run(event.currentTarget, byId("data-status"), async () => {
+    const backup = await api("/api/backup", { action: "read" });
+    restore(backup.data);
+    return "";
+  });
+};
+for (const [id, ext] of [["import-md",".md"],["restore-data",".json"]]) {
+  byId(id).onclick = () => { picker.value = ""; picker.accept = ext; picker.click(); };
+}
+picker.onchange = async () => {
+  const file = picker.files[0];
+  if (!file) return;
+  const status = byId("data-status");
+  try {
+    const text = await file.text();
+    if (picker.accept === ".json") {
+      const backup = JSON.parse(text);
+      if (backup.version !== 1) throw new Error("지원하지 않는 백업 버전입니다.");
+      return restore(backup.data);
+    }
+    const rows = parseMarkdown(text);
+    if (!rows.length) throw new Error("가져올 문항이 없습니다. Markdown 표의 열 이름을 확인하세요.");
+    const unique = new Map(imported.map((item) => [item.number,item]));
+    for (const item of rows) if (!unique.has(item.number)) unique.set(item.number,item);
+    const added = unique.size - imported.length;
+    localStorage.setItem(importKey, JSON.stringify([...unique.values()]));
+    imported = [...unique.values()];
+    status.textContent = added + "문항을 가져왔습니다.";
+    if (["review","dashboard"].includes(state.mode)) openLearning(state.mode);
+  } catch (error) { status.textContent = error.message; }
+};
+for (const mode of ["review","dashboard"]) byId(mode + "-mode").onclick = () => openLearning(mode);
+for (const id of ["review-topic","review-grade","review-query"]) byId(id).oninput = renderMistakes;

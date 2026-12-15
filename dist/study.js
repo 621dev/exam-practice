@@ -73,7 +73,13 @@ byId("difficulty-form").addEventListener("submit", (event) => {
   try {
     const session = study || JSON.parse(localStorage.getItem(studyKey));
     const start = interval === difficultyInterval ? intervalStart : gradedRecords(session).length;
-    localStorage.setItem(intervalKey, JSON.stringify({ interval, start }));
+    const nextRules = readRuleFields();
+    if (nextRules.down >= nextRules.up) {
+      status.textContent = "하락 기준은 상승 기준보다 낮아야 합니다.";
+      return;
+    }
+    localStorage.setItem(intervalKey, JSON.stringify({ interval, start, rules: nextRules }));
+    rules = nextRules;
     difficultyInterval = interval;
     intervalStart = start;
     status.textContent = `${interval}문제마다 난이도를 조정합니다.`;
@@ -92,6 +98,10 @@ function saveStudy() {
 }
 
 async function showStudy() {
+  for (const name of ["dashboard", "review"]) {
+    byId(name + "-page").hidden = true;
+    byId(name + "-mode").setAttribute("aria-pressed", false);
+  }
   byId("mock-page").hidden = byId("topic-page").hidden = true;
   field("page").hidden = false;
   for (const mode of ["mock", "topic", "study"]) byId(mode + "-mode").setAttribute("aria-pressed", mode === "study");
@@ -118,7 +128,7 @@ function renderStudy() {
   const current = study.current;
   const graded = Boolean(current?.grade);
   const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
-  const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[level]);
+  const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[rules.fixed[topic] ?? level]);
   const progress = (gradedRecords(study).length - intervalStart) % difficultyInterval;
   field("stats").textContent = totals.join(" · ") + "  |  " + levels.join(" · ") +
     `  |  난이도 조정까지 ${difficultyInterval - progress}문제`;
@@ -155,12 +165,17 @@ function renderStudy() {
 
 async function nextStudy() {
   const index = study.history.length;
-  const topic = rotation[index % rotation.length];
-  const level = stages[study.levels[topic]];
-  const recent = study.history.filter((item) => item.topic === topic).slice(-5);
+  const theory = Math.round((index + 1) * rules.theory / 100) > Math.round(index * rules.theory / 100);
+  const practical = study.history.filter((item) => item.topic !== "이론").length;
+  const topic = rules.theory === 40 ? rotation[index % rotation.length] : theory ? "이론" : subjects[practical % 4];
+  const level = stages[rules.fixed[topic] ?? study.levels[topic]];
+  const recent = study.history.filter((item) => item.topic === topic).slice(-rules.window);
   const weak = recent.filter((item) => item.grade !== "정답").map((item) => item.title);
-  const question = starters[index] || (await api("/api/ai", {
-    task: "study", content: { topic, difficulty: level, weak: [study.weak[topic], ...weak], recent: recent.map((item) => item.prompt) }
+  const retry = Math.random() * 100 < rules.retry;
+  const focus = retry ? [...weak, ...imported.filter((item) => item.topic === topic && item.grade !== "정답").map((item) => item.title)].slice(-5) : [];
+  const starter = topic === rotation[index] && level === ["하", "하", "중", "하", "하"][index] ? starters[index] : null;
+  const question = starter || (await api("/api/ai", {
+    task: "study", content: { topic, difficulty: level, weak: [study.weak[topic], ...focus], recent: recent.map((item) => item.prompt) }
   })).question;
   study.current = { ...question, topic, level, number: study.start + index };
   field("question").value = "";
@@ -169,11 +184,12 @@ async function nextStudy() {
 
 function adjustLevels(records) {
   for (const topic of new Set(records.slice(-difficultyInterval).map((item) => item.topic))) {
-    const last = records.filter((item) => item.topic === topic).slice(-5);
-    const mean = last.reduce((sum, item) => sum + [1, 0.5, 0][grades.indexOf(item.grade)], 0) / last.length;
+    if (rules.fixed[topic] != null) continue;
+    const last = records.filter((item) => item.topic === topic).slice(-rules.window);
+    const mean = last.reduce((sum, item) => sum + [1, rules.partial, 0][grades.indexOf(item.grade)], 0) / last.length;
     const level = study.levels[topic];
-    if (mean >= 0.8) study.levels[topic] = Math.min(4, level + 1);
-    if (mean <= 0.35 && last.at(-1).grade !== "정답") study.levels[topic] = Math.max(0, level - 1);
+    if (mean >= rules.up / 100) study.levels[topic] = Math.min(4, level + 1);
+    if (mean <= rules.down / 100 && last.at(-1).grade !== "정답") study.levels[topic] = Math.max(0, level - 1);
   }
 }
 
@@ -241,7 +257,7 @@ async function gradeStudy(skip) {
     study.counts[grades.indexOf(grade)]++;
     const records = gradedRecords(study);
     if ((records.length - intervalStart) % difficultyInterval === 0) adjustLevels(records);
-    if (records.length % 5 === 0) organizeStudy();
+    if (records.length % rules.notes === 0) organizeStudy();
   }
   saveStudy();
 }
@@ -293,3 +309,4 @@ studyAction("ask", async () => {
 field("organize").addEventListener("click", organizeStudy);
 field("mode").addEventListener("click", showStudy);
 if (state.mode === "study") showStudy();
+if (["dashboard", "review"].includes(state.mode)) openLearning(state.mode);

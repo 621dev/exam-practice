@@ -100,10 +100,12 @@ byId("settings-toggle").addEventListener("click", async () => {
   byId("difficulty-interval").value = difficultyInterval;
   byId("difficulty-status").textContent = "";
   if (page.hidden) {
+    if (["dashboard", "review"].includes(state.mode)) return byId(state.mode + "-page").querySelector("h1").focus();
     if (!byId("study-page").hidden) return byId("study-title").focus();
     return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
   }
   byId("settings-title").focus();
+  loadRuleFields();
   await run(byId("settings-toggle"), settingsMessage, async () => {
     updateConnections(await api("/api/settings"));
     return "";
