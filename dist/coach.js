@@ -23,7 +23,7 @@ function paintClock() {
 
 function watchQuestion(mode, enabled) {
   stopClock();
-  const item = mode === "study" ? study?.current : state.entries[state.index];
+  const item = mode === "study" ? displayedStudy() : state.entries[state.index];
   const label = byId(mode + "-time");
   label.textContent = item?.elapsed != null ? "풀이 시간 " + duration(item.elapsed) : "";
   if (!enabled || item?.grade || item?.status || document.hidden || byId("practice-page").hidden) return;
@@ -33,7 +33,7 @@ function watchQuestion(mode, enabled) {
 
 function resumeClock() {
   if (state.mode === "topic") watchQuestion("topic", visibleQuestions().includes(state.index));
-  if (state.mode === "study") watchQuestion("study", !!study?.current && !busy);
+  if (state.mode === "study") watchQuestion("study", !!study?.current && !busy && reviewIndex === null);
 }
 
 document.addEventListener?.("visibilitychange", () => document.hidden ? stopClock() : resumeClock());

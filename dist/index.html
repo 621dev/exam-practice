@@ -121,6 +121,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       <p id="study-ready" class="quiet" role="status"></p>
       <button id="study-next" class="primary" type="button">시작하기</button>
       <div id="study-body" hidden>
+        <div class="actions">
+          <button id="study-prev" type="button">이전 문제</button>
+          <button id="study-forward" type="button" hidden>다음 기록</button>
+          <button id="study-return" type="button" hidden>현재 문제로 돌아가기</button>
+          <span id="study-position" class="quiet" role="status"></span>
+        </div>
         <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
         <span class="quiet" id="study-time"></span><div id="study-tools"></div>
         <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>

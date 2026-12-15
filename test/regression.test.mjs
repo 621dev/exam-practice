@@ -427,3 +427,42 @@ test("study explanations unwrap old and new grading envelopes without changing s
     assert.equal(explanationText("일반 해설"), "일반 해설");
   })()`);
 });
+
+test("adaptive history protects drafts, timing, results and question-specific replies", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    const make = number => ({number,topic:"SQL",level:"하",title:"test",prompt:"Q"+number,answer:"A",input:"A",grade:"정답",elapsed:1000});
+    study.history = [make(1),make(2)];
+    study.counts = [2,0];
+    study.current = {...make(2)};
+    renderStudy();
+    field("prev").onclick();
+    assert.equal(field("prompt").textContent,"Q1");
+    assert.ok(field("prev").disabled);
+    field("return").onclick();
+    study.current = {...make(3),grade:null,input:"draft",work:"steps"};
+    renderStudy();
+    field("prev").onclick();
+    assert.equal(field("prompt").textContent,"Q2");
+    assert.ok(field("answer").readOnly);
+    assert.ok(field("advance").hidden);
+    resumeClock();
+    assert.equal(practiceClock,null);
+    field("prev").onclick();
+    field("question").value = "why?";
+    api = async (_,payload) => ({text:payload.content.current.prompt});
+    await field("ask").click();
+    assert.equal(study.history[0].reply,"Q1");
+    assert.equal(study.current.reply,undefined);
+    field("forward").onclick();
+    assert.equal(field("prompt").textContent,"Q2");
+    assert.equal(field("question").value,"");
+    field("return").onclick();
+    assert.equal(field("answer").value,"draft");
+    assert.equal(field("work").value,"steps");
+    assert.equal(field("answer").readOnly,false);
+    assert.ok(practiceClock);
+    assert.deepEqual(study.counts,[2,0]);
+    assert.equal(study.history.length,2);
+  })()`);
+});

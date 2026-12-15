@@ -44,7 +44,30 @@ const starters = [
 
 let study;
 let busy = false;
+let reviewIndex = null;
+const questionDrafts = new WeakMap();
+
+function displayedStudy() {
+  return reviewIndex === null ? study?.current : study.history[reviewIndex];
+}
+
+function previousCount() {
+  // The latest graded question is also the last history entry.
+  return Math.max(0, study.history.length - (study.current?.grade ? 1 : 0));
+}
+
+function browseStudy(index) {
+  if (busy || !study?.current || index < 0 || index > previousCount()) return;
+  questionDrafts.set(displayedStudy(), field("question").value);
+  reviewIndex = index === previousCount() ? null : index;
+  field("question").value = questionDrafts.get(displayedStudy()) || "";
+  field("message").textContent = "";
+  renderStudy();
+}
 const field = (name) => byId("study-" + name);
+field("prev").onclick = () => browseStudy((reviewIndex ?? previousCount()) - 1);
+field("forward").onclick = () => browseStudy(reviewIndex + 1);
+field("return").onclick = () => browseStudy(previousCount());
 const intervalKey = "exam-practice-difficulty-v1";
 let difficultyInterval = 5;
 let intervalStart = 0;
@@ -133,8 +156,15 @@ function explanationText(text) {
 }
 
 function renderStudy() {
-  const current = study.current;
-  if (state.mode === "study") watchQuestion("study", !!current && !busy);
+  const current = displayedStudy();
+  const reviewing = reviewIndex !== null;
+  if (state.mode === "study") watchQuestion("study", !!current && !busy && !reviewing);
+  field("prev").disabled = busy || (reviewIndex ?? previousCount()) === 0;
+  field("forward").hidden = !reviewing || reviewIndex + 1 >= previousCount();
+  field("return").hidden = !reviewing;
+  field("advance").hidden = reviewing;
+  field("forward").disabled = field("return").disabled = busy;
+  field("position").textContent = reviewing ? "복습 중 · 읽기 전용" : "";
   const graded = Boolean(current?.grade);
   const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
   const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[rules.fixed[topic] ?? level]);
@@ -196,6 +226,11 @@ async function nextStudy() {
   if (prepared !== slot || slot.index !== study.history.length) throw new Error("설정이 변경되었습니다. 다시 시도하세요.");
   clearPrepared();
   if (question.verified && isDuplicate(question)) throw new Error("이미 추가된 문제입니다. 다시 시도하세요.");
+  const last = study.history.at(-1);
+  if (last && last.number === study.current?.number) {
+    last.detail = study.current.detail;
+    last.reply = study.current.reply;
+  }
   study.current = question;
   field("question").value = "";
   saveStudy();
@@ -288,7 +323,7 @@ async function gradeStudy(skip) {
 
 function studyAction(id, action) {
   field(id).addEventListener("click", async () => {
-    if (busy || !study) return;
+    if (busy || !study || (reviewIndex !== null && !["ask", "feedback"].includes(id))) return;
     busy = true;
     field("message").textContent = "처리 중…";
     renderStudy();
@@ -306,6 +341,7 @@ function studyAction(id, action) {
 
 for (const id of ["answer", "work"]) {
   field(id).addEventListener("input", (event) => {
+    if (reviewIndex !== null) return;
     study.current[id === "answer" ? "input" : "work"] = event.target.value;
     saveStudy();
   });
@@ -324,10 +360,15 @@ studyAction("next", nextStudy);
 studyAction("advance", nextStudy);
 async function askStudy(question, target = "reply") {
   if (!question) throw new Error("질문을 입력하세요.");
-  const { reply, detail, ...current } = study.current;
+  const item = displayedStudy();
+  const { reply, detail, ...current } = item;
   if (target === "reply" && detail) current.detail = explanationText(detail);
   const result = await api("/api/ai", { task: "tutor", content: { question, current } });
-  study.current[target] = explanationText(result.text);
+  item[target] = explanationText(result.text);
+  const last = study.history.at(-1);
+  if (last && item === study.current && item.grade && last.number === item.number) {
+    last[target] = item[target];
+  }
   saveStudy();
 }
 studyAction("ask", () => askStudy(field("question").value.trim()));
