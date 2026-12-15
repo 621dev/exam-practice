@@ -62,6 +62,7 @@ function browseStudy(index) {
   reviewIndex = index === previousCount() ? null : index;
   field("question").value = questionDrafts.get(displayedStudy()) || "";
   field("message").textContent = "";
+  clearRequestStatus();
   renderStudy();
 }
 const field = (name) => byId("study-" + name);
@@ -166,6 +167,10 @@ function renderStudy() {
   field("forward").disabled = field("return").disabled = busy;
   field("position").textContent = reviewing ? "복습 중 · 읽기 전용" : "";
   const graded = Boolean(current?.grade);
+  for (const id of ["ask", "feedback", "advance", "next", "grade", "skip", "hint", "learn"]) {
+    field(id).disabled = busy;
+  }
+  field("question").readOnly = busy;
   const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
   const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[rules.fixed[topic] ?? level]);
   const progress = (gradedRecords(study).length - intervalStart) % difficultyInterval;
@@ -189,6 +194,7 @@ function renderStudy() {
   field("detail").textContent = explanationText(current.detail);
   field("reply").textContent = explanationText(current.reply);
   if (!graded) return;
+  field("grade-label").dataset.grade = current.grade;
   field("grade-label").textContent = current.grade + (current.skipped ? " (미작성)" : "") + (current.help && !current.excluded ? " · 개념 설명 후" : "");
   field("solution").textContent = current.answer;
   field("reason").textContent = [current.originLabel && current.originLabel + " 변형 복습", current.reason, current.explain].filter(Boolean).join("\n");
@@ -321,18 +327,40 @@ async function gradeStudy(skip) {
   if (rules.preload) prepareStudy();
 }
 
+const requestLabels = { ask: "AI가 질문에 답변하고 있습니다…", feedback: "AI가 상세 해설을 작성하고 있습니다…" };
+
+function clearRequestStatus() {
+  for (const id of Object.keys(requestLabels)) {
+    field(id + "-status").textContent = "";
+    field(id).setAttribute("aria-busy", "false");
+  }
+}
+
 function studyAction(id, action) {
   field(id).addEventListener("click", async () => {
     if (busy || !study || (reviewIndex !== null && !["ask", "feedback"].includes(id))) return;
     busy = true;
-    field("message").textContent = "처리 중…";
+    clearRequestStatus();
+    const local = requestLabels[id] && field(id + "-status");
+    field("message").textContent = requestLabels[id] || "처리 중…";
+    if (local) {
+      local.textContent = requestLabels[id];
+      local.dataset.state = "pending";
+      field(id).setAttribute("aria-busy", "true");
+    }
     renderStudy();
     try {
       await action();
       field("message").textContent = "";
+      if (local) local.textContent = "";
     } catch (error) {
       field("message").textContent = error.message;
+      if (local) {
+        local.dataset.state = "error";
+        local.textContent = error.message;
+      }
     } finally {
+      if (local) field(id).setAttribute("aria-busy", "false");
       busy = false;
       renderStudy();
     }

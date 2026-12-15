@@ -466,3 +466,35 @@ test("adaptive history protects drafts, timing, results and question-specific re
     assert.equal(study.history.length,2);
   })()`);
 });
+
+test("question and explanation progress appears locally, blocks duplicates and clears on completion", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    study.current = {number:1,topic:"SQL",title:"SQL",prompt:"test",answer:"A",grade:"정답"};
+    renderStudy();
+    field("question").value = "why?";
+    for (const id of ["ask", "feedback"]) {
+      let finish, calls = 0;
+      api = () => new Promise(resolve => { finish = resolve; calls++; });
+      const pending = field(id).click();
+      const local = field(id + "-status");
+      assert.ok(local.textContent);
+      assert.equal(local.textContent, field("message").textContent);
+      assert.equal(local.dataset.state, "pending");
+      assert.equal(field(id)["aria-busy"], "true");
+      assert.ok(field("advance").disabled);
+      await field(id).click();
+      assert.equal(calls, 1);
+      finish({text:"ok"});
+      await pending;
+      assert.equal(local.textContent, "");
+      assert.equal(field(id)["aria-busy"], "false");
+      assert.equal(field("advance").disabled, false);
+      api = async () => { throw Error("offline"); };
+      await field(id).click();
+      assert.equal(local.dataset.state, "error");
+      assert.equal(local.textContent, "offline");
+      assert.equal(field(id).disabled, false);
+    }
+  })()`);
+});
