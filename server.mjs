@@ -1,11 +1,17 @@
 import { createServer } from "node:http";
+import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { askCodex } from "./codex-connection.mjs";
 
 const address = "127.0.0.1";
 const port = Number(process.env.EXAM_PRACTICE_PORT || 4173);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("EXAM_PRACTICE_PORT는 1~65535 사이의 정수여야 합니다.");
+}
 const origin = `http://${address}:${port}`;
+const openOnStart = process.platform === "win32" && process.argv.includes("--open");
+const appId = "exam-practice";
 const directory = new URL("./.local/", import.meta.url);
 const file = new URL("connections.json", directory);
 const initial = { profiles: [], generate: "", feedback: "" };
@@ -137,7 +143,7 @@ async function ask(input) {
   return { question: { ...Object.fromEntries(keys.map((key) => [key, question[key]])), manual: true } };
 }
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   if (request.headers.host !== `${address}:${port}`) return json(response, { error: "허용되지 않은 호스트입니다." }, 403);
   const path = request.url.split("?")[0];
   try {
@@ -147,6 +153,7 @@ createServer(async (request, response) => {
       response.writeHead(200, { "Content-Type": `${type}; charset=utf-8`, "X-Content-Type-Options": "nosniff" });
       return response.end(data);
     }
+    if (request.method === "GET" && path === "/api/health") return json(response, { app: appId });
     if (request.method === "GET" && path === "/api/settings") return json(response, publicSettings());
     if (request.method === "POST" && ["/api/settings", "/api/ai"].includes(path)) {
       if (request.headers.origin !== origin || request.headers["content-type"]?.split(";")[0] !== "application/json") {
@@ -161,4 +168,31 @@ createServer(async (request, response) => {
   } catch (error) {
     return json(response, { error: error.code ? "로컬 설정 파일을 처리할 수 없습니다." : error.message }, 400);
   }
-}).listen(port, address, () => console.log(origin));
+});
+
+function openBrowser() {
+  console.log(origin);
+  execFile("rundll32.exe", ["url.dll,FileProtocolHandler", origin], { windowsHide: true }, (error) => {
+    if (error) console.error(`브라우저를 열지 못했습니다. 주소를 직접 여세요. ${origin}`);
+  });
+}
+
+server.on("error", async (error) => {
+  if (openOnStart && error.code === "EADDRINUSE") {
+    const existing = await fetch(`${origin}/api/health`, { redirect: "error", signal: AbortSignal.timeout(2000) })
+      .then((response) => response.ok ? response.json() : null)
+      .catch(() => null);
+    if (existing?.app === appId) return openBrowser();
+  }
+  console.error(`로컬 서버를 시작할 수 없습니다. ${error.code || error.message} (${origin})`);
+  process.exitCode = 1;
+});
+
+server.listen(port, address, () => {
+  if (openOnStart) {
+    console.log("학습을 마치면 이 창을 닫아 로컬 서버를 종료하세요.");
+    openBrowser();
+  } else {
+    console.log(origin);
+  }
+});
