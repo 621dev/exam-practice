@@ -131,3 +131,15 @@ pre { font-size: var(--code-size); line-height: 1.7; background: #12252e; color:
   .settings-grid { grid-template-columns: minmax(0,1fr); }
   .metrics { grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); }
 }
+
+.calendar { grid-column: 1 / -1; }
+.month-nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.month-nav h2 { margin: 0 auto 0 0; }
+.month-nav button { padding: 6px 10px; }
+#month-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; text-align: center; }
+#month-grid strong { padding: 5px 0; color: var(--subtle); font-size: .8rem; }
+#month-grid div { padding: 7px 0; background: var(--canvas); border-radius: 7px; font-size: .9rem; }
+#month-grid small { display: block; font-size: .74rem; overflow-wrap: anywhere; }
+#month-grid .active-day { background: var(--soft); color: var(--green); }
+#month-grid .reached { background: #096553; color: white; }
+#month-grid [aria-current] { outline: 2px solid #db9023; outline-offset: -2px; }

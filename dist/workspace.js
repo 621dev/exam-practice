@@ -200,6 +200,7 @@ function renderConcepts(reset = false) {
 }
 
 function renderWeek() {
+  renderCalendar();
   const today = Date.now();
   const days = Array.from({length:7}, (_, i) => dayKey(today, i - 6));
   const max = Math.max(1, ...days.map((day) => state.daily?.[day] || 0));
@@ -215,4 +216,42 @@ function renderWeek() {
     column.append(element("strong", count), bar, element("span", index === 6 ? "오늘" : day.slice(5).replace("-", "/")));
     return column;
   }));
+}
+
+function renderCalendar(offset = 0, today = new Date()) {
+  const year = today.getFullYear();
+  const month = today.getMonth() + offset;
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0).getDate();
+  const goal = state.goal || 10;
+  const count = key => Number(state.daily?.[key]) || 0;
+  const current = dayKey(today);
+  let streak = 0;
+  // An unfinished day does not break yesterday's streak.
+  const start = count(current) > 0 ? 0 : -1;
+  while (count(dayKey(today, start - streak)) > 0) streak++;
+
+  byId("month-title").textContent = first.getFullYear() + "년 " + (first.getMonth() + 1) + "월 학습";
+  byId("month-prev").onclick = () => renderCalendar(offset - 1, today);
+  byId("month-next").onclick = () => renderCalendar(offset + 1, today);
+  byId("month-now").onclick = () => renderCalendar(0, today);
+  byId("month-next").disabled = byId("month-now").disabled = offset === 0;
+  const cells = Array.from("일월화수목금토", day => element("strong", day));
+  let total = 0, active = 0, reached = 0;
+  for (let i = 1; i <= last; i++) {
+    const key = dayKey(first, i - 1);
+    const n = count(key);
+    total += n;
+    if (n > 0) active++;
+    if (n >= goal) reached++;
+    const cell = element("div", String(i));
+    if (i === 1) cell.style.gridColumnStart = first.getDay() + 1;
+    if (key === current) cell.setAttribute("aria-current", "date");
+    cell.className = n >= goal ? "reached" : n ? "active-day" : "";
+    cell.append(element("small", n ? n + "문제" : key > current ? "" : "–"));
+    cells.push(cell);
+  }
+  byId("month-grid").replaceChildren(...cells);
+  byId("month-summary").textContent = `총 ${total}문제 · 학습 ${active}일 · 목표 달성 ${reached}일`;
+  byId("month-guide").textContent = `현재 ${streak}일 연속 학습 · 진한 배경은 현재 하루 목표(${goal}문제)를 달성한 날입니다.`;
 }

@@ -204,3 +204,20 @@ test("highlighting preserves code and treats markup as text", () => {
     assert.equal(pre.children.map(line => line.children.map(t => t.textContent ?? t).join("")).join("\\n"), code);
   `);
 });
+
+test("calendar handles leap days, month navigation and streaks across months", () => {
+  boot()(`
+    state.goal = 4;
+    state.daily = {"2024-02-28":2, "2024-02-29":4};
+    renderCalendar(0, new Date(2024, 2, 1));
+    assert.match(byId("month-guide").textContent, /현재 2일/);
+    byId("month-prev").onclick();
+    assert.equal(byId("month-grid").children.length, 36);
+    assert.equal(byId("month-grid").children.at(-1).className, "reached");
+    assert.equal(byId("month-summary").textContent, "총 6문제 · 학습 2일 · 목표 달성 1일");
+    byId("month-next").onclick();
+    assert.equal(byId("month-next").disabled, true);
+    renderCalendar(0, new Date(2024, 2, 2));
+    assert.match(byId("month-guide").textContent, /현재 0일/);
+  `);
+});
