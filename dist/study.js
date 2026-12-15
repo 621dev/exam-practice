@@ -49,7 +49,7 @@ const intervalKey = "exam-practice-difficulty-v1";
 let difficultyInterval = 5;
 let intervalStart = 0;
 try {
-  const config = JSON.parse(localStorage.getItem(intervalKey));
+  const config = JSON.parse(learningStorage.getItem(intervalKey));
   if (Number.isSafeInteger(config?.interval) && config.interval > 0) {
     difficultyInterval = config.interval;
     intervalStart = config.start;
@@ -71,14 +71,14 @@ byId("difficulty-form").addEventListener("submit", (event) => {
     return;
   }
   try {
-    const session = study || JSON.parse(localStorage.getItem(studyKey));
+    const session = study || JSON.parse(learningStorage.getItem(studyKey));
     const start = interval === difficultyInterval ? intervalStart : gradedRecords(session).length;
     const nextRules = readRuleFields();
     if (nextRules.down >= nextRules.up) {
       status.textContent = "하락 기준은 상승 기준보다 낮아야 합니다.";
       return;
     }
-    localStorage.setItem(intervalKey, JSON.stringify({ interval, start, rules: nextRules }));
+    learningStorage.setItem(intervalKey, JSON.stringify({ interval, start, rules: nextRules }));
     rules = nextRules;
     clearPrepared();
     difficultyInterval = interval;
@@ -92,14 +92,14 @@ byId("difficulty-form").addEventListener("submit", (event) => {
 
 function saveStudy() {
   try {
-    localStorage.setItem(studyKey, JSON.stringify(study));
+    learningStorage.setItem(studyKey, JSON.stringify(study));
   } catch {
     byId("storage-warning").hidden = false;
   }
 }
 
 async function showStudy() {
-  for (const name of ["dashboard", "review"]) {
+  for (const name of ["dashboard", "review", "bank"]) {
     byId(name + "-page").hidden = true;
     byId(name + "-mode").setAttribute("aria-pressed", false);
   }
@@ -110,7 +110,7 @@ async function showStudy() {
   save();
   if (study) return;
   try {
-    study = JSON.parse(localStorage.getItem(studyKey));
+    study = JSON.parse(learningStorage.getItem(studyKey));
     if (!study) {
       const seed = serverAvailable ? await api("/api/study-start") : {};
       study = {

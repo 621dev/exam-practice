@@ -27,7 +27,7 @@ const examKey = "exam-practice-mock-v1";
 const examDuration = 150 * 60 * 1000;
 let exam = null;
 try {
-  const saved = JSON.parse(localStorage.getItem(examKey));
+  const saved = JSON.parse(learningStorage.getItem(examKey));
   if (saved && Array.isArray(saved.answers) && saved.answers.length === mockQuestions.length && mockQuestions[saved.index]) exam = saved;
 } catch {
   // The exam can still run without browser storage.
@@ -35,7 +35,7 @@ try {
 
 function saveExam(attempt = exam) {
   try {
-    localStorage.setItem(examKey, JSON.stringify(attempt));
+    learningStorage.setItem(examKey, JSON.stringify(attempt));
     byId("exam-storage").textContent = "";
     return true;
   } catch {
@@ -153,7 +153,7 @@ function submitExam(expired) {
 }
 
 function showMode(mock) {
-  for (const name of ["dashboard", "review"]) {
+  for (const name of ["dashboard", "review", "bank"]) {
     byId(name + "-page").hidden = true;
     byId(name + "-mode").setAttribute("aria-pressed", false);
   }

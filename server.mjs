@@ -3,6 +3,8 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { askCodex } from "./codex-connection.mjs";
+import { secureSettings, apiKey } from "./vault.mjs";
+import { openLearningStore } from "./store.mjs";
 
 const address = "127.0.0.1";
 const port = Number(process.env.EXAM_PRACTICE_PORT || 4173);
@@ -19,6 +21,11 @@ const settings = await readFile(file, "utf8").then(JSON.parse).catch((error) => 
   if (error.code === "ENOENT") return initial;
   throw error;
 });
+await mkdir(directory, { recursive: true, mode: 0o700 });
+if (settings.profiles.some((profile) => Object.hasOwn(profile, "key"))) {
+  Object.assign(settings, await secureSettings(settings, directory));
+}
+const learning = openLearningStore(directory);
 let updates = Promise.resolve();
 const files = {
   "/": ["index.html", "text/html"],
@@ -29,6 +36,8 @@ const files = {
   "/rounds.js": ["rounds.js", "text/javascript"],
   "/study.js": ["study.js", "text/javascript"],
   "/learning.js": ["learning.js", "text/javascript"],
+  "/storage.js": ["storage.js", "text/javascript"],
+  "/bank.js": ["bank.js", "text/javascript"],
   "/generation.js": ["generation.js", "text/javascript"],
   "/ai.js": ["ai.js", "text/javascript"]
 };
@@ -39,7 +48,7 @@ function json(response, data, status = 200) {
 }
 
 function publicSettings() {
-  return { ...settings, profiles: settings.profiles.map(({ key, ...profile }) => ({ kind: "api", ...profile, hasKey: Boolean(key) })) };
+  return { ...settings, profiles: settings.profiles.map(({ encryptedKey, ...profile }) => ({ kind: "api", ...profile, hasKey: Boolean(encryptedKey) })) };
 }
 
 function readProfile(input, old) {
@@ -54,10 +63,10 @@ function readProfile(input, old) {
   }
   if (!input.model?.trim()) throw new Error("모델을 입력하세요.");
   const baseUrl = url.href.replace(/\/$/, "");
-  const previousKey = old?.url === baseUrl ? old.key : "";
+  const previousKey = old?.url === baseUrl ? old.encryptedKey : "";
   return {
     ...profile, kind: "api", url: baseUrl, model: input.model.trim(),
-    key: input.clear ? "" : input.key?.trim() || previousKey
+    key: input.clear ? "" : input.key?.trim(), encryptedKey: input.clear ? "" : previousKey
   };
 }
 
@@ -91,11 +100,7 @@ function save(input) {
     } else {
       throw new Error("지원하지 않는 설정 작업입니다.");
     }
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    const temporary = new URL("connections.tmp", directory);
-    await writeFile(temporary, JSON.stringify(next, null, 2), { mode: 0o600 });
-    await rename(temporary, file);
-    Object.assign(settings, next);
+    Object.assign(settings, await secureSettings(next, directory));
   });
   updates = update.catch(() => {});
   return update;
@@ -114,11 +119,12 @@ for (const task of ["study", "generate"]) {
 }
 
 async function askApi(profile, task, data) {
+  const key = await apiKey(profile);
   let response;
   try {
     response = await fetch(`${profile.url}/chat/completions`, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(45000),
-      headers: { "Content-Type": "application/json", ...(profile.key && { Authorization: `Bearer ${profile.key}` }) },
+      headers: { "Content-Type": "application/json", ...(key && { Authorization: `Bearer ${key}` }) },
       body: JSON.stringify({
         model: profile.model,
         messages: [{ role: "system", content: instructions[task] }, { role: "user", content: JSON.stringify(data) }]
@@ -181,8 +187,12 @@ const server = createServer(async (request, response) => {
   try {
     if (request.method === "GET" && Object.hasOwn(files, path)) {
       const [name, type] = files[path];
-      const data = await readFile(new URL(`./dist/${name}`, import.meta.url));
-      response.writeHead(200, { "Content-Type": `${type}; charset=utf-8`, "X-Content-Type-Options": "nosniff" });
+      let data = await readFile(new URL(`./dist/${name}`, import.meta.url));
+      if (name === "index.html") {
+        const bootstrap = JSON.stringify(learning.read()).replaceAll("<", "\\u003c");
+        data = data.toString().replace("<!--learning-state-->", () => bootstrap);
+      }
+      response.writeHead(200, { "Content-Type": `${type}; charset=utf-8`, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "X-Frame-Options": "DENY" });
       return response.end(data);
     }
     if (request.method === "GET" && path === "/api/health") return json(response, { app: appId });
@@ -194,12 +204,20 @@ const server = createServer(async (request, response) => {
       return json(response, JSON.parse(seed));
     }
     if (request.method === "GET" && path === "/api/settings") return json(response, publicSettings());
-    if (request.method === "POST" && ["/api/settings", "/api/ai", "/api/backup"].includes(path)) {
+    if (request.method === "POST" && ["/api/settings", "/api/ai", "/api/backup", "/api/learning"].includes(path)) {
       if (request.headers.origin !== origin || request.headers["content-type"]?.split(";")[0] !== "application/json") {
         return json(response, { error: "허용되지 않은 요청입니다." }, 403);
       }
+      if (path === "/api/learning") {
+        const input = await body(request, 64000000);
+        if (input.action === "backups") return json(response, learning.backups());
+        if (input.action === "read") return json(response, learning.backup(input.name));
+        if (input.action === "bank") return json(response, learning.bank());
+        const result = learning.write(input);
+        return json(response, result, result.conflict ? 409 : 200);
+      }
       if (path === "/api/backup") {
-        const backup = await body(request, 12000000);
+        const backup = await body(request, 64000000);
         const target = new URL("learning-backup.json", directory);
         if (backup.action === "read") {
           const saved = await readFile(target, "utf8").catch((error) => {

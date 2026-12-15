@@ -24,6 +24,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 </style>
 <header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">설정</button></div></header>
 <main id="practice-page">
+  <div class="quiet"><span id="sync-status" role="status"></span> <button id="sync-retry" hidden>저장 재시도</button></div>
   <p id="storage-warning" role="alert" hidden>브라우저 저장 공간이 부족해 최근 변경 사항을 저장하지 못했습니다.</p>
   <nav class="mode-nav" aria-label="문제 풀이 방식">
     <button id="dashboard-mode" type="button">학습 대시보드</button>
@@ -31,7 +32,13 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <button id="mock-mode" type="button" aria-pressed="false">실전 모의고사</button>
     <button id="study-mode" type="button" aria-pressed="false">맞춤 연습</button>
     <button id="review-mode" type="button">오답노트</button>
+    <button id="bank-mode" type="button">문제은행</button>
   </nav>
+  <section id="bank-page" hidden>
+    <h1 tabindex="-1">문제은행</h1>
+    <div class="metrics"><label>출처<select id="bank-source"></select></label><label>문제 검색<input type="search" id="bank-query" placeholder="분야, 개념, 문제 내용"></label></div>
+    <p role="status" id="bank-status"></p><div id="bank-list"></div>
+  </section>
   <section id="dashboard-page" hidden>
     <h1 tabindex="-1">학습 대시보드</h1>
     <section class="card" style="margin-top:18px">
@@ -183,6 +190,11 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <div class="actions"><button id="export-data">JSON 백업 저장</button><button id="restore-data">백업 복원</button><button id="import-md">Markdown 가져오기</button></div>
     <input type="file" id="data-file" hidden>
     <p id="data-status" role="status"></p>
+    <div id="auto-panel" hidden>
+      <button id="legacy-load" hidden>이 브라우저의 이전 학습 기록 가져오기</button>
+      <label for="auto-list">자동 백업 · 최근 20개</label><select id="auto-list"></select>
+      <div class="actions"><button id="auto-restore">선택한 시점으로 복원</button></div>
+    </div>
     <div class="actions"><button id="local-save">이 PC에 백업</button><button id="local-restore">PC 백업 복원</button></div>
     <details><summary>Markdown 표 형식</summary><pre>| 번호 | 분야 | 개념 | 결과 | 내 답안 | 정답 | 해설 |
 |---|---|---|---|---|---|---|
@@ -212,12 +224,15 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       <label for="connection-url">API 기본 주소</label><input id="connection-url" type="url" required placeholder="http://127.0.0.1:11434/v1">
       <label for="connection-model">모델 이름</label><input id="connection-model" required maxlength="200">
       <label for="connection-key">API 키</label><input id="connection-key" type="password" autocomplete="off">
+      <p class="quiet">API 키는 현재 Windows 사용자 계정으로 암호화해 저장합니다.</p>
       <label class="check" id="clear-label" hidden><input id="connection-clear" type="checkbox"> 저장된 키 삭제</label>
       </fieldset>
       <div class="actions"><button class="primary" type="submit">연결 저장</button><button type="button" id="new-connection">새 연결</button></div>
     </form>
   </div>
 </main>
+<script type="application/json" id="sqlite-state"><!--learning-state--></script>
+<script src="storage.js"></script>
 <script src="questions.js"></script>
 <script src="app.js"></script>
 <script src="ai.js"></script>
@@ -225,5 +240,6 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="learning.js"></script>
 <script src="generation.js"></script>
 <script src="study.js"></script>
+<script src="bank.js"></script>
 <script src="rounds.js"></script>
 </html>

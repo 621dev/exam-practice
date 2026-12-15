@@ -4,7 +4,7 @@ const byId = (id) => document.getElementById(id);
 const storageKey = "exam-practice-v1";
 let state = { index: 0, entries: {} };
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
+  const saved = JSON.parse(learningStorage.getItem(storageKey));
   if (saved?.entries) {
     if (Array.isArray(saved.generated)) questions.push(...saved.generated);
     if (questions[saved.index]) state = saved;
@@ -15,7 +15,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    learningStorage.setItem(storageKey, JSON.stringify(state));
     return true;
   } catch {
     byId("storage-warning").hidden = false;

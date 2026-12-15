@@ -287,6 +287,6 @@ refreshPaper();
 renderExam();
 if (exam && !exam.submitted) showMode(true);
 else if (state.mode === "study") showStudy();
-else if (["dashboard", "review"].includes(state.mode)) openLearning(state.mode);
+else if (["dashboard", "review", "bank"].includes(state.mode)) openLearning(state.mode);
 else showMode(state.mode === "mock");
 setInterval(updateExamTime, 1000);

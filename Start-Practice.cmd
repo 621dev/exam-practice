@@ -2,7 +2,13 @@
 setlocal
 where node.exe >nul 2>&1
 if errorlevel 1 (
-    echo Node.js 22 or later is required. Install it, then run this file again.
+    echo Install Node.js with built-in SQLite support, then run this file again.
+    pause
+    exit /b 1
+)
+node.exe -e "require('node:sqlite')" 2>nul
+if errorlevel 1 (
+    echo Please install Node.js 24 or later.
     pause
     exit /b 1
 )

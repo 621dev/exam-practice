@@ -13,7 +13,7 @@ const ruleSpecs = {
 };
 const defaults = Object.fromEntries(Object.entries(ruleSpecs).map(([key, spec]) => [key, spec[1]]));
 function stored(key) {
-  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+  try { return JSON.parse(learningStorage.getItem(key)); } catch { return null; }
 }
 let imported = stored(importKey) || [];
 let rules = { ...defaults, fixed: {}, ...stored("exam-practice-difficulty-v1")?.rules };
@@ -140,12 +140,13 @@ function renderMistakes() {
 }
 
 function openLearning(name) {
-  for (const mode of ["topic","mock","study","dashboard","review"]) {
+  for (const mode of ["topic","mock","study","dashboard","review","bank"]) {
     byId(mode + "-page").hidden = mode !== name;
     byId(mode + "-mode").setAttribute("aria-pressed", mode === name);
   }
   state.mode = name;
   save();
+  if (name === "bank") return openBank();
   const session = study || stored(studyKey);
   const rows = learningRows(session);
   if (name === "dashboard") return dashboard(rows, session);
@@ -233,14 +234,15 @@ function restore(data) {
       (attempt && !validRound(attempt)) ||
       (data[importKey] && (!Array.isArray(data[importKey]) || !data[importKey].every(validGrade)))) invalid();
   if (!confirm("현재 학습 기록과 설정을 백업 내용으로 교체할까요?")) return;
+  if (databaseMode) return learningStorage.restore(data);
   const changes = backupKeys().map((key) => ({
-    key, before: localStorage.getItem(key), after: data[key] == null ? null : JSON.stringify(data[key])
+    key, before: learningStorage.getItem(key), after: data[key] == null ? null : JSON.stringify(data[key])
   }));
   const growth = (change) => (change.after?.length || 0) - (change.before?.length || 0);
   changes.sort((a, b) => growth(a) - growth(b));
   function write(key, value) {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
+    if (value === null) learningStorage.removeItem(key);
+    else learningStorage.setItem(key, value);
   }
   const applied = [];
   try {
@@ -274,7 +276,7 @@ byId("local-save").onclick = (event) => {
 byId("local-restore").onclick = (event) => {
   run(event.currentTarget, byId("data-status"), async () => {
     const backup = await api("/api/backup", { action: "read" });
-    restore(backup.data);
+    await restore(backup.data);
     return "";
   });
 };
@@ -290,14 +292,14 @@ picker.onchange = async () => {
     if (picker.accept === ".json") {
       const backup = JSON.parse(text);
       if (backup.version !== 1) throw new Error("지원하지 않는 백업 버전입니다.");
-      return restore(backup.data);
+      return await restore(backup.data);
     }
     const rows = parseMarkdown(text);
     if (!rows.length) throw new Error("가져올 문항이 없습니다. Markdown 표의 열 이름을 확인하세요.");
     const unique = new Map(imported.map((item) => [item.number,item]));
     for (const item of rows) if (!unique.has(item.number)) unique.set(item.number,item);
     const added = unique.size - imported.length;
-    localStorage.setItem(importKey, JSON.stringify([...unique.values()]));
+    learningStorage.setItem(importKey, JSON.stringify([...unique.values()]));
     imported = [...unique.values()];
     status.textContent = added + "문항을 가져왔습니다.";
     if (["review","dashboard"].includes(state.mode)) openLearning(state.mode);
