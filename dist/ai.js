@@ -32,13 +32,24 @@ function edit(profile) {
   editing = profile?.id || "";
   byId("connection-title").textContent = profile ? "연결 수정" : "새 연결";
   byId("connection-name").value = profile?.name || "";
+  byId("connection-kind").value = profile?.kind || "api";
   byId("connection-url").value = profile?.url || "";
   byId("connection-model").value = profile?.model || "";
   byId("connection-key").value = "";
   byId("connection-key").placeholder = profile?.hasKey ? "비워 두면 기존 키 유지" : "키가 필요한 서버만 입력";
   byId("connection-clear").checked = false;
   byId("clear-label").hidden = !profile?.hasKey;
+  showConnectionFields();
 }
+
+function showConnectionFields() {
+  const codex = byId("connection-kind").value === "codex";
+  byId("api-fields").hidden = codex;
+  byId("api-fields").disabled = codex;
+  byId("codex-help").hidden = !codex;
+}
+
+byId("connection-kind").addEventListener("change", showConnectionFields);
 
 function updateConnections(data) {
   const list = byId("connections");
@@ -48,13 +59,13 @@ function updateConnections(data) {
     const item = document.createElement("li");
     item.className = "connection";
     const title = document.createElement("span");
-    title.textContent = `${profile.name} · ${profile.model}`;
+    title.textContent = `${profile.name} · ${profile.kind === "codex" ? "ChatGPT 구독" : profile.model}`;
     item.append(title);
     const actions = {
       "수정": () => edit(profile),
       "테스트": (button) => run(button, settingsMessage, async () => {
-        await api("/api/ai", { task: "test", id: profile.id });
-        return `${profile.name} 연결 성공`;
+        const result = await api("/api/ai", { task: "test", id: profile.id });
+        return profile.kind === "codex" ? result.text : `${profile.name} 연결 성공`;
       }),
       "삭제": (button) => {
         if (!confirm(`“${profile.name}” 연결과 저장된 키를 삭제할까요?`)) return;
@@ -100,6 +111,7 @@ byId("connection-form").addEventListener("submit", (event) => {
   run(event.submitter, settingsMessage, async () => {
     updateConnections(await api("/api/settings", {
       action: "profile", id: editing, name: byId("connection-name").value,
+      kind: byId("connection-kind").value,
       url: byId("connection-url").value, model: byId("connection-model").value,
       key: byId("connection-key").value, clear: byId("connection-clear").checked
     }));
