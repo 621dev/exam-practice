@@ -26,6 +26,7 @@ const files = {
   "/questions.js": ["questions.js", "text/javascript"],
   "/app.js": ["app.js", "text/javascript"],
   "/mock-exam.js": ["mock-exam.js", "text/javascript"],
+  "/rounds.js": ["rounds.js", "text/javascript"],
   "/study.js": ["study.js", "text/javascript"],
   "/learning.js": ["learning.js", "text/javascript"],
   "/generation.js": ["generation.js", "text/javascript"],

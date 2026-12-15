@@ -24,6 +24,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 </style>
 <header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">설정</button></div></header>
 <main id="practice-page">
+  <p id="storage-warning" role="alert" hidden>브라우저 저장 공간이 부족해 최근 변경 사항을 저장하지 못했습니다.</p>
   <nav class="mode-nav" aria-label="문제 풀이 방식">
     <button id="dashboard-mode" type="button">학습 대시보드</button>
     <button id="topic-mode" type="button" aria-pressed="true">주제별 연습</button>
@@ -33,6 +34,16 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   </nav>
   <section id="dashboard-page" hidden>
     <h1 tabindex="-1">학습 대시보드</h1>
+    <section class="card" style="margin-top:18px">
+      <h2 id="daily-progress">오늘의 학습</h2>
+      <form id="goal-form" class="metrics">
+        <label>시험일<input type="date" id="test-date"></label>
+        <label>하루 목표 문항 수<input type="number" id="daily-goal" min="1" max="999" required></label>
+        <button class="primary">목표 저장</button>
+      </form>
+      <button id="due-link">오늘의 복습</button>
+    </section>
+    <section class="card" style="margin-top:18px"><h2>모의고사 성적 추이</h2><div id="score-chart"></div></section>
     <div class="metrics" id="metrics"></div>
     <section class="card"><h2>분야별 정답률</h2>
       <p class="quiet">문항별 기록이 있는 답안 중 완전히 맞힌 비율입니다. 부분 정답은 별도로 집계합니다.</p>
@@ -43,6 +54,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   </section>
   <section id="review-page" hidden>
     <h1 tabindex="-1">오답노트</h1>
+    <label class="check"><input id="due-only" type="checkbox">오늘까지 복습할 문제만 보기</label>
     <div class="metrics">
       <label>분야<select id="review-topic"></select></label>
       <label>결과<select id="review-grade"><option value="">전체</option><option>오답</option><option>부분 정답</option></select></label>
@@ -107,6 +119,17 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <h1 id="mock-title" tabindex="-1">실전 모의고사</h1>
     <p class="intro">정보처리 실무 필답형 · 창작 모의문제 20문항 · 150분</p>
     <section class="card exam-overview">
+      <p id="exam-storage" role="alert"></p>
+      <div id="exam-setup">
+        <label for="paper-type">시험지 선택</label>
+        <select id="paper-type"><option value="basic">기본 모의고사</option><option value="ai">AI 신규 모의고사</option></select>
+        <div id="ai-paper" hidden>
+          <p class="quiet">분야별 문항 수의 합을 20으로 맞추세요. 생성과 검증에 최소 40회의 AI 요청이 필요합니다.</p>
+          <div class="metrics" id="paper-counts"></div>
+          <div class="actions"><button id="paper-build">시험지 준비</button><button id="paper-stop" hidden>현재 문항 후 중단</button><button id="paper-reset" hidden>준비한 시험지 삭제</button></div>
+          <p id="paper-status" role="status"></p>
+        </div>
+      </div>
       <p>문항당 5점이며 60점이 합격 기준입니다. 정답과 해설은 제출 후 확인할 수 있습니다.</p>
       <div class="actions">
         <button id="exam-start" type="button" class="primary">모의고사 시작</button>
@@ -120,6 +143,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
         <h2 id="exam-number" tabindex="-1"></h2>
         <p id="exam-prompt" class="prompt"></p><pre id="exam-material" hidden></pre>
         <label for="exam-answer">내 답안</label><textarea id="exam-answer" spellcheck="false"></textarea>
+        <label class="check"><input id="exam-flag" type="checkbox">다시 검토할 문제</label>
         <div class="actions">
           <button id="exam-previous" type="button">이전</button>
           <button id="exam-next" type="button">다음</button>
@@ -128,6 +152,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       </article>
     </div>
     <section id="exam-review" class="card exam-review" hidden>
+      <label for="round-select">회차별 결과</label><select id="round-select"></select>
+      <p id="round-analysis" class="ai-text"></p>
       <h2>문항별 결과</h2><ol id="exam-results"></ol>
     </section>
   </section>
@@ -193,4 +219,5 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="learning.js"></script>
 <script src="generation.js"></script>
 <script src="study.js"></script>
+<script src="rounds.js"></script>
 </html>

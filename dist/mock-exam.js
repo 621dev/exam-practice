@@ -34,7 +34,11 @@ try {
 }
 
 function saveExam() {
-  try { localStorage.setItem(examKey, JSON.stringify(exam)); } catch { /* The current attempt remains in memory. */ }
+  try {
+    localStorage.setItem(examKey, JSON.stringify(exam));
+  } catch {
+    byId("exam-storage").textContent = "저장 공간이 부족합니다. 새로고침하면 최근 답안이 사라질 수 있습니다.";
+  }
 }
 
 function updateExamTime() {
@@ -53,12 +57,12 @@ function updateExamTime() {
 
 function renderExamNav() {
   const count = exam.answers.filter((answer) => answer.trim()).length;
-  byId("exam-progress").textContent = `${count} / ${mockQuestions.length}문항 작성`;
+  byId("exam-progress").textContent = `${count} / 20문항 작성 · ★ 검토 ${exam.flags?.filter(Boolean).length || 0}개`;
   byId("exam-nav").replaceChildren(...mockQuestions.map((_, index) => {
     const button = document.createElement("button");
     const answered = Boolean(exam.answers[index].trim());
     button.type = "button";
-    button.textContent = index + 1;
+    button.textContent = (exam.flags?.[index] ? "★ " : "") + (index + 1);
     button.dataset.answered = answered;
     button.setAttribute("aria-label", `${index + 1}번, ${answered ? "작성 완료" : "미응답"}`);
     if (index === exam.index) button.setAttribute("aria-current", "step");
@@ -67,19 +71,19 @@ function renderExamNav() {
   }));
 }
 
-function renderExamResults() {
-  const results = mockQuestions.map((question, index) => {
-    const input = exam.answers[index].trim();
-    return { question, input, correct: Boolean(input) && isCorrect(question, input) };
-  });
-  const score = results.filter(({ correct }) => correct).length * 5;
-  byId("exam-summary").textContent = `${exam.expired ? "시간 종료 · " : ""}${score} / 100점 · ${score >= 60 ? "합격 기준 충족" : "합격 기준 미달"}`;
-  byId("exam-results").replaceChildren(...results.map(({ question, input, correct }, index) => {
+function renderExamResults(round = exam) {
+  const results = roundRows(round);
+  const score = roundScore(round);
+  byId("exam-summary").textContent = `${round.expired ? "시간 종료 · " : ""}${score} / 100점 · ${score >= 60 ? "합격 기준 충족" : "합격 기준 미달"}`;
+  renderAnalysis(round, results);
+  byId("exam-results").replaceChildren(...results.map((question, index) => {
+    const { input, grade, points } = question;
     const item = document.createElement("li");
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = `${index + 1}번 · ${correct ? "정답" : input ? "오답" : "미응답"}`;
+    summary.textContent = `${index + 1}번 · ${question.topic} · ${input.trim() ? grade : "미응답"} · ${points}점 · ${duration(round.times?.[index])}`;
     details.append(summary);
+    addScoreControl(details, round, index, question);
     const content = [question.prompt, question.material, `내 답안  ${input || "미응답"}`, `모범 답안  ${question.answer}`, question.explain].filter(Boolean);
     for (const text of content) {
       const paragraph = document.createElement("p");
@@ -94,14 +98,23 @@ function renderExamResults() {
 
 function renderExam() {
   const active = exam && !exam.submitted;
+  byId("exam-setup").hidden = Boolean(active);
+  for (const button of document.querySelectorAll(".mode-nav button, #settings-toggle")) {
+    button.disabled = Boolean(active);
+  }
   byId("exam-start").hidden = Boolean(active);
   byId("exam-start").textContent = exam?.submitted ? "다시 응시" : "모의고사 시작";
   byId("exam-active").hidden = !active;
   byId("exam-review").hidden = !exam?.submitted;
   byId("exam-summary").textContent = "";
-  if (exam?.submitted) renderExamResults();
+  if (exam?.submitted) {
+    byId("round-select").replaceChildren(...allRounds().map((item, index) => new Option(roundLabel(item, index), index)));
+    byId("round-select").value = allRounds().length - 1;
+    renderExamResults();
+  }
   if (active) {
-    const question = mockQuestions[exam.index];
+    const question = (exam.paper || mockQuestions)[exam.index];
+    byId("exam-flag").checked = Boolean(exam.flags?.[exam.index]);
     byId("exam-number").textContent = `${exam.index + 1} / ${mockQuestions.length}번`;
     byId("exam-prompt").textContent = question.prompt;
     byId("exam-material").textContent = question.material || "";
@@ -116,6 +129,7 @@ function renderExam() {
 
 function goToExamQuestion(index) {
   if (!exam || exam.submitted || !mockQuestions[index]) return;
+  trackTime();
   exam.index = index;
   saveExam();
   renderExam();
@@ -124,10 +138,14 @@ function goToExamQuestion(index) {
 
 function submitExam(expired) {
   if (!exam || exam.submitted) return;
+  trackTime();
+  exam.finished = Math.min(Date.now(), exam.deadline);
   exam.submitted = true;
   exam.expired = expired;
+  markDaily(exam.answers.filter((value) => value.trim()).length);
   saveExam();
   renderExam();
+  byId("exam-summary").scrollIntoView({block:"center"});
 }
 
 function showMode(mock) {
@@ -148,11 +166,7 @@ function showMode(mock) {
 byId("topic-mode").addEventListener("click", () => showMode(false));
 byId("mock-mode").addEventListener("click", () => showMode(true));
 byId("exam-start").addEventListener("click", () => {
-  if (exam?.submitted && !confirm("이전 채점 결과를 지우고 다시 응시할까요?")) return;
-  exam = { index: 0, answers: mockQuestions.map(() => ""), deadline: Date.now() + examDuration, submitted: false };
-  saveExam();
-  renderExam();
-  byId("exam-number").focus();
+  startRound();
 });
 byId("exam-answer").addEventListener("input", (event) => {
   if (exam.submitted || Date.now() >= exam.deadline) return submitExam(true);
@@ -163,10 +177,8 @@ byId("exam-answer").addEventListener("input", (event) => {
 byId("exam-previous").addEventListener("click", () => goToExamQuestion(exam.index - 1));
 byId("exam-next").addEventListener("click", () => goToExamQuestion(exam.index + 1));
 byId("exam-submit").addEventListener("click", () => {
-  const unanswered = exam.answers.filter((answer) => !answer.trim()).length;
-  const question = unanswered ? `미응답이 ${unanswered}문항 있습니다. 제출할까요?` : "모의고사를 제출할까요?";
+  const unanswered = exam.answers.flatMap((answer, i) => answer.trim() ? [] : [i + 1]);
+  const flagged = (exam.flags || []).flatMap((flag, i) => flag ? [i + 1] : []);
+  const question = `미응답 문항  ${unanswered.join(", ") || "없음"}\n검토 표시  ${flagged.join(", ") || "없음"}\n모의고사를 제출할까요?`;
   if (confirm(question)) submitExam(Date.now() >= exam.deadline);
 });
-renderExam();
-if (!["study", "dashboard", "review"].includes(state.mode)) showMode(state.mode === "mock");
-setInterval(updateExamTime, 1000);

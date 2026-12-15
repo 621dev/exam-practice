@@ -59,18 +59,15 @@ function learningRows(session) {
   for (const [index, entry] of Object.entries(state.entries)) {
     const item = questions[index];
     if (!item || !["correct", "retry"].includes(entry.status)) continue;
-    rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", input: entry.answer, grade: statusNames[entry.status] });
+    rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", input: entry.answer, grade: statusNames[entry.status], recorded: entry.recorded });
   }
-  if (exam?.submitted) mockQuestions.forEach((item, index) => {
-    const input = exam.answers[index];
-    const topic = ["C","Java","Python","C","Python","Java","SQL","SQL","SQL"][index] || "이론";
-    rows.push({ ...item, title: item.prompt, topic, input, number: index + 1, source: "모의고사", grade: isCorrect(item, input) ? "정답" : "오답" });
-  });
+  for (const round of allRounds()) rows.push(...roundRows(round));
   const existing = new Set(rows.filter((row) => row.source === "맞춤").map((row) => row.number));
   return rows.concat(imported.filter((row) => !existing.has(row.number)));
 }
 
 function dashboard(rows, session) {
+  renderGoals(rows);
   const counts = grades.map((grade) => rows.filter((row) => row.grade === grade).length);
   const metrics = [["문항별 기록", rows.length], ...grades.map((grade, index) => [grade, counts[index]])];
   if (session) metrics.push(["맞춤 누적 채점", session.counts.reduce((a, b) => a + b, 0)]);
@@ -111,12 +108,14 @@ function renderMistakes() {
   const grade = byId("review-grade").value;
   const query = byId("review-query").value.trim().toLowerCase();
   const items = learningRows(study || stored(studyKey)).filter((row) =>
+    (!byId("due-only").checked || isDue(row)) &&
     row.grade !== "정답" && (!topic || topic === row.topic) && (!grade || grade === row.grade) &&
     [row.title,row.input,row.prompt,row.answer,row.explain].join(" ").toLowerCase().includes(query));
   byId("review-count").textContent = "복습할 문제 " + items.length + "개";
   byId("mistakes").replaceChildren(...items.map((row) => {
     const details = document.createElement("details");
     details.append(element("summary", [row.source + " " + row.number + "번", row.topic, row.grade, row.title].join(" · ")));
+    addReviewSchedule(details, row);
     for (const text of [row.prompt !== row.title && row.prompt, row.material, "내 답안  " + (row.input || "미작성"),
       "정답  " + (row.answer || "기록 없음"), row.reason, row.explain]) {
       if (text) details.append(element("p", text));
@@ -183,6 +182,18 @@ function restore(data) {
   const validQuestion = (item) => item && ["title", "prompt", "answer", "explain"].every((key) => typeof item[key] === "string");
   const validGrade = (item) => item && grades.includes(item.grade) && typeof item.title === "string" && typeof item.topic === "string";
   const invalid = () => { throw new Error("학습 백업 파일의 항목을 확인하세요."); };
+  const validPaper = (paper) => Array.isArray(paper) && paper.every((item) => validQuestion(item) && subjects.includes(item.topic));
+  const validRound = (round) => round && Array.isArray(round.answers) && round.answers.length === 20 &&
+    round.answers.every((answer) => typeof answer === "string") && Number.isFinite(round.deadline) &&
+    Number.isInteger(round.index) && mockQuestions[round.index] &&
+    (!round.paper || (validPaper(round.paper) && round.paper.length === 20)) &&
+    (!round.times || (Array.isArray(round.times) && round.times.length === 20 && round.times.every(Number.isFinite))) &&
+    (!round.flags || Array.isArray(round.flags)) &&
+    (!round.scores || Object.values(round.scores).every((score) => Number.isFinite(score) && score >= 0 && score <= 5));
+  if (practice?.draft && (!Array.isArray(practice.draft.plan) || practice.draft.plan.length !== 20 ||
+      !practice.draft.plan.every((topic) => subjects.includes(topic)) ||
+      !validPaper(practice.draft.paper) || practice.draft.paper.length > 20)) invalid();
+  if (attempt?.archive && (!Array.isArray(attempt.archive) || !attempt.archive.every(validRound))) invalid();
   if (!backupKeys().every((key) => Object.hasOwn(data || {}, key))) invalid();
   if (config && (!Number.isSafeInteger(config.interval) || config.interval < 1 || !Number.isSafeInteger(config.start) || config.start < 0)) invalid();
   if (config?.rules) {
@@ -196,7 +207,7 @@ function restore(data) {
       practice.index >= questions.length - (state.generated?.length || 0) + (practice.generated?.length || 0) ||
       (practice.generated && (!Array.isArray(practice.generated) || !practice.generated.every(validQuestion))) ||
       (session && (!Array.isArray(session.history) || !session.history.every(validQuestion) || !session.levels || !Array.isArray(session.counts) || (session.current && !validQuestion(session.current)))) ||
-      (attempt && (!Array.isArray(attempt.answers) || !attempt.answers.every((value) => typeof value === "string") || attempt.answers.length !== mockQuestions.length || !mockQuestions[attempt.index] || !Number.isFinite(attempt.deadline))) ||
+      (attempt && !validRound(attempt)) ||
       (data[importKey] && (!Array.isArray(data[importKey]) || !data[importKey].every(validGrade)))) invalid();
   if (!confirm("현재 학습 기록과 설정을 백업 내용으로 교체할까요?")) return;
   const previous = snapshot();
@@ -259,4 +270,4 @@ picker.onchange = async () => {
   } catch (error) { status.textContent = error.message; }
 };
 for (const mode of ["review","dashboard"]) byId(mode + "-mode").onclick = () => openLearning(mode);
-for (const id of ["review-topic","review-grade","review-query"]) byId(id).oninput = renderMistakes;
+for (const id of ["review-topic","review-grade","review-query","due-only"]) byId(id).oninput = renderMistakes;

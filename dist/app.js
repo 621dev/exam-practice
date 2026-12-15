@@ -17,7 +17,7 @@ function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
-    // Keep the current session usable without storage.
+    byId("storage-warning").hidden = false;
   }
 }
 
@@ -128,7 +128,9 @@ topicFilter.addEventListener("change", () => {
 });
 
 function setStatus(status) {
-  state.entries[state.index] = { answer: byId("answer").value, status };
+  const entry = state.entries[state.index];
+  if (status !== "reveal" && !entry?.status) markDaily(1);
+  state.entries[state.index] = { answer: byId("answer").value, status, recorded: Date.now() };
   save();
   render();
 }

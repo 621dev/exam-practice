@@ -262,8 +262,9 @@ async function gradeStudy(skip) {
   const previous = study.history.filter((item) => item.title === current.title && ["오답", "부분 정답"].includes(item.grade));
   if (previous.length) reason += " 이전 실수 문항 " + previous.map((item) => item.number).join(", ") + "번";
   Object.assign(current, { grade: current.excluded ? "채점 제외" : grade, reason, skipped });
-  study.history.push({ ...current });
+  study.history.push({ ...current, recorded: Date.now() });
   if (!current.excluded) {
+    markDaily(1);
     study.counts[grades.indexOf(grade)]++;
     const records = gradedRecords(study);
     if ((records.length - intervalStart) % difficultyInterval === 0) adjustLevels(records);
@@ -319,5 +320,3 @@ studyAction("ask", async () => {
 });
 field("organize").addEventListener("click", organizeStudy);
 field("mode").addEventListener("click", showStudy);
-if (state.mode === "study") showStudy();
-if (["dashboard", "review"].includes(state.mode)) openLearning(state.mode);

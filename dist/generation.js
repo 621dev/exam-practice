@@ -16,7 +16,8 @@ function questionKey(item) {
 
 function knownQuestions() {
   const session = study || stored(studyKey);
-  return [...questions, ...mockQuestions, ...imported, ...(session?.history || []), session?.current].filter(Boolean);
+  const papers = [...(exam?.archive || []), exam].flatMap((round) => round?.paper || []);
+  return [...questions, ...mockQuestions, ...papers, ...(state.draft?.paper || []), ...imported, ...(session?.history || []), session?.current].filter(Boolean);
 }
 
 function isDuplicate(question) {
