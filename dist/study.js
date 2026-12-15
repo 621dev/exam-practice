@@ -45,6 +45,43 @@ const starters = [
 let study;
 let busy = false;
 const field = (name) => byId("study-" + name);
+const intervalKey = "exam-practice-difficulty-v1";
+let difficultyInterval = 5;
+let intervalStart = 0;
+try {
+  const config = JSON.parse(localStorage.getItem(intervalKey));
+  if (Number.isSafeInteger(config?.interval) && config.interval > 0) {
+    difficultyInterval = config.interval;
+    intervalStart = config.start;
+  }
+} catch {
+  // Use the default cycle if browser storage is unavailable.
+}
+
+function gradedRecords(session) {
+  return session?.history.filter((item) => !item.excluded) || [];
+}
+
+byId("difficulty-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const interval = byId("difficulty-interval").valueAsNumber;
+  const status = byId("difficulty-status");
+  if (!Number.isSafeInteger(interval) || interval < 1) {
+    status.textContent = "1 이상의 정수를 입력하세요.";
+    return;
+  }
+  try {
+    const session = study || JSON.parse(localStorage.getItem(studyKey));
+    const start = interval === difficultyInterval ? intervalStart : gradedRecords(session).length;
+    localStorage.setItem(intervalKey, JSON.stringify({ interval, start }));
+    difficultyInterval = interval;
+    intervalStart = start;
+    status.textContent = `${interval}문제마다 난이도를 조정합니다.`;
+    if (study) renderStudy();
+  } catch {
+    status.textContent = "저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.";
+  }
+});
 
 function saveStudy() {
   try {
@@ -82,7 +119,9 @@ function renderStudy() {
   const graded = Boolean(current?.grade);
   const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
   const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[level]);
-  field("stats").textContent = totals.join(" · ") + "  |  " + levels.join(" · ");
+  const progress = (gradedRecords(study).length - intervalStart) % difficultyInterval;
+  field("stats").textContent = totals.join(" · ") + "  |  " + levels.join(" · ") +
+    `  |  난이도 조정까지 ${difficultyInterval - progress}문제`;
   field("notes").textContent = study.notes || "채점 후 기록을 정리할 수 있습니다.";
   field("next").hidden = Boolean(current);
   field("body").hidden = !current;
@@ -129,7 +168,7 @@ async function nextStudy() {
 }
 
 function adjustLevels(records) {
-  for (const topic of new Set(records.slice(-5).map((item) => item.topic))) {
+  for (const topic of new Set(records.slice(-difficultyInterval).map((item) => item.topic))) {
     const last = records.filter((item) => item.topic === topic).slice(-5);
     const mean = last.reduce((sum, item) => sum + [1, 0.5, 0][grades.indexOf(item.grade)], 0) / last.length;
     const level = study.levels[topic];
@@ -200,11 +239,9 @@ async function gradeStudy(skip) {
   study.history.push({ ...current });
   if (!current.excluded) {
     study.counts[grades.indexOf(grade)]++;
-    const records = study.history.filter((item) => !item.excluded);
-    if (records.length % 5 === 0) {
-      adjustLevels(records);
-      organizeStudy();
-    }
+    const records = gradedRecords(study);
+    if ((records.length - intervalStart) % difficultyInterval === 0) adjustLevels(records);
+    if (records.length % 5 === 0) organizeStudy();
   }
   saveStudy();
 }

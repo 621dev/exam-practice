@@ -15,7 +15,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <style>
 .mode-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}.mode-nav [aria-pressed=true]{background:var(--green);color:#fff}.topic-control{max-width:250px;margin-bottom:18px}.topic-control label{margin-top:0}.exam-overview{margin-bottom:18px}.exam-overview .actions{align-items:center}.exam-clock{font-variant-numeric:tabular-nums}.exam-answer{white-space:pre-wrap;overflow-wrap:anywhere}.exam-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.exam-nav button{padding:7px 3px}.exam-nav [aria-current]{border:2px solid var(--green)}.exam-nav [data-answered=true]{background:#dff1e8}.exam-review li{border-top:1px solid var(--line);padding:12px 0}.exam-review summary{padding:4px 0}
 </style>
-<header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">AI 설정</button></div></header>
+<header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">설정</button></div></header>
 <main id="practice-page">
   <nav class="mode-nav" aria-label="문제 풀이 방식">
     <button id="topic-mode" type="button" aria-pressed="true">주제별 연습</button>
@@ -104,7 +104,16 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   </section>
 </main>
 <main id="settings-page" hidden>
-  <h1 id="settings-title" tabindex="-1">AI 연결 설정</h1>
+  <h1 id="settings-title" tabindex="-1">설정</h1>
+  <form class="card" id="difficulty-form" style="margin:24px 0">
+    <h2>맞춤 연습 난이도</h2>
+    <label for="difficulty-interval">난이도 조정 주기 (문제 수)</label>
+    <input id="difficulty-interval" type="number" min="1" step="1" required style="max-width:160px" aria-describedby="difficulty-help">
+    <p class="quiet" id="difficulty-help">기본값은 5문제입니다. 주기를 변경하면 다음 채점부터 새로 셉니다. 채점 제외 문항은 건너뜁니다.</p>
+    <p class="quiet">분야별 최근 5문제의 평균으로 난이도를 정합니다. 학습 노트는 5문제마다 정리합니다.</p>
+    <div class="actions"><button class="primary" type="submit">주기 저장</button><span id="difficulty-status" role="status"></span></div>
+  </form>
+  <h2>AI 연결 설정</h2>
   <p class="intro">API 또는 ChatGPT 구독 연결을 등록하고 용도별로 선택하세요.</p>
   <p id="settings-message" class="message" role="status"></p>
   <div class="settings-grid">

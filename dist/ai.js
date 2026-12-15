@@ -96,7 +96,9 @@ byId("settings-toggle").addEventListener("click", async () => {
   const page = byId("settings-page");
   page.hidden = !page.hidden;
   byId("practice-page").hidden = !page.hidden;
-  byId("settings-toggle").textContent = page.hidden ? "AI 설정" : "문제 풀이";
+  byId("settings-toggle").textContent = page.hidden ? "설정" : "문제 풀이";
+  byId("difficulty-interval").value = difficultyInterval;
+  byId("difficulty-status").textContent = "";
   if (page.hidden) {
     if (!byId("study-page").hidden) return byId("study-title").focus();
     return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
