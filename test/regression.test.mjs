@@ -317,3 +317,33 @@ test("subscription panel shows the current account and clears stale data", async
     assert.equal(byId("account-info").textContent, "");
   })()`);
 });
+
+test("local grading skips AI for decisive answers and optional feedback never rescores", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    let calls = 0;
+    api = async (path, payload) => {
+      calls++;
+      return { text: payload.content.question ? "feedback" : JSON.stringify({ grade:"정답", reason:"동의어" }) };
+    };
+    const check = async (answer, input, expected, exact = true, fast = false) => {
+      study.current = {topic:"C", number:study.history.length+1, title:"test", prompt:"result", answer, input, exact, work:"steps", explain:"solution"};
+      await gradeStudy(false, fast);
+      assert.equal(study.current.grade, expected);
+    };
+    await check("1", "1", "정답");
+    await check("-1.5", "1.5", "오답", false);
+    await check("7:9", "7 9", "부분 정답");
+    await check("7:9", "7:8", "부분 정답");
+    await check("7:9", "9:7", "오답");
+    await check("원자성", "atomicity", "오답", false, true);
+    assert.equal(calls, 0);
+    await check("원자성", "atomicity", "정답", false);
+    assert.equal(calls, 1);
+    await field("feedback").click();
+    assert.equal(calls, 2);
+    assert.equal(study.current.reply, "feedback");
+    assert.equal(study.history.length, 7);
+    assert.equal(study.counts.reduce((a,b) => a+b,0), 7);
+  })()`);
+});

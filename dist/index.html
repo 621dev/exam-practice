@@ -128,12 +128,13 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
         <p id="study-help" class="ai-text"></p>
         <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
         <label for="study-work">풀이 과정 (선택)</label><textarea id="study-work"></textarea>
-        <div class="actions"><button id="study-grade" class="primary">채점하기</button><button id="study-skip">모르겠다 · 넘어가기</button></div>
+        <div class="actions"><button id="study-grade" class="primary">채점하기</button><button id="study-fast">즉시 채점</button><button id="study-skip">모르겠다 · 넘어가기</button></div>
+        <p class="quiet" id="study-fast-help">기본 채점은 필요할 때만 AI를 사용합니다. 즉시 채점은 답안만 대조해 표현이 다른 정답을 놓칠 수 있으며, 결과는 학습 기록에 반영됩니다.</p>
         <section class="result" id="study-result" hidden>
           <strong id="study-grade-label"></strong><pre id="study-solution"></pre><p id="study-reason" class="ai-text"></p>
           <table id="study-trace" style="width:100%;text-align:left;overflow-wrap:anywhere"></table>
           <label for="study-question">추가 질문</label><input id="study-question" placeholder="예: 변수 변화를 도식으로 설명해 줘">
-          <div class="actions"><button id="study-ask">질문하기</button><button id="study-advance" class="primary next">다음 문제</button></div>
+          <div class="actions"><button id="study-ask">질문하기</button><button id="study-feedback">AI 풀이 피드백</button><button id="study-advance" class="primary next">다음 문제</button></div>
           <p class="ai-text" id="study-reply"></p>
         </section>
       </div>
