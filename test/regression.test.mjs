@@ -408,8 +408,19 @@ test("study explanations unwrap old and new grading envelopes without changing s
       return { text: fence + "json\\n" + raw + "\\n" + fence };
     };
     await field("feedback").click();
-    assert.equal(task, "explain");
+    assert.equal(task, "tutor");
     assert.equal(stored(studyKey).current.detail, reason);
+    let sent;
+    api = async (path, payload) => {
+      sent = payload;
+      if (payload.task !== "tutor") throw Error("지원하지 않는 AI 작업입니다.");
+      return {text:"OSI 7계층 설명"};
+    };
+    field("question").value = "osi 7계층에 대해 설명해줘";
+    await field("ask").click();
+    assert.equal(sent.content.question, field("question").value);
+    assert.equal(field("reply").textContent, "OSI 7계층 설명");
+    assert.equal(field("detail").textContent, reason);
     assert.equal(study.current.grade, "오답");
     assert.equal(study.history.length, 0);
     assert.equal(explanationText('{"example":42}'), '{"example":42}');

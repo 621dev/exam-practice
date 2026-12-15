@@ -326,7 +326,7 @@ async function askStudy(question, target = "reply") {
   if (!question) throw new Error("질문을 입력하세요.");
   const { reply, detail, ...current } = study.current;
   if (target === "reply" && detail) current.detail = explanationText(detail);
-  const result = await api("/api/ai", { task: "explain", content: { question, current } });
+  const result = await api("/api/ai", { task: "tutor", content: { question, current } });
   study.current[target] = explanationText(result.text);
   saveStudy();
 }

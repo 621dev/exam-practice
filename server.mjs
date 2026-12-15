@@ -144,7 +144,9 @@ async function askApi(profile, task, data) {
 }
 
 async function ask(input) {
-  const { task } = input;
+  // Older servers serve the latest browser scripts but only know the tutor task.
+  const task = input.task === "tutor" && typeof input.content?.question === "string"
+    ? "explain" : input.task;
   if (!Object.hasOwn(instructions, task)) throw new Error("지원하지 않는 AI 작업입니다.");
   const route = task === "study" ? "generate" : ["tutor", "explain", "plan", "diagnose"].includes(task) ? "feedback" : task;
   const routeId = task === "verify" ? settings.verify || settings.generate : settings[route];
