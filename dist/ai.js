@@ -159,6 +159,6 @@ byId("ai-feedback").addEventListener("click", (event) => {
   const { title, prompt, material, answer: expected } = questions[index];
   run(event.currentTarget, aiMessage, async () => {
     const data = await api("/api/ai", { task: "feedback", content: { title, prompt, material, expected, answer } });
-    return state.index === index ? data.text : "";
+    return state.index === index && byId("answer").value.trim() === answer ? data.text : "";
   });
 });

@@ -33,11 +33,14 @@ try {
   // The exam can still run without browser storage.
 }
 
-function saveExam() {
+function saveExam(attempt = exam) {
   try {
-    localStorage.setItem(examKey, JSON.stringify(exam));
+    localStorage.setItem(examKey, JSON.stringify(attempt));
+    byId("exam-storage").textContent = "";
+    return true;
   } catch {
     byId("exam-storage").textContent = "저장 공간이 부족합니다. 새로고침하면 최근 답안이 사라질 수 있습니다.";
+    return false;
   }
 }
 
@@ -98,6 +101,7 @@ function renderExamResults(round = exam) {
 
 function renderExam() {
   const active = exam && !exam.submitted;
+  if (!active) refreshPaper();
   byId("exam-setup").hidden = Boolean(active);
   for (const button of document.querySelectorAll(".mode-nav button, #settings-toggle")) {
     button.disabled = Boolean(active);

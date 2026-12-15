@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
+
+const read = (file) => readFileSync(new URL("../dist/" + file, import.meta.url), "utf8");
+const html = read("index.html");
+const scripts = Array.from(html.matchAll(/<script src="([^"]+)"/g), (match) => read(match[1]));
+
+class Control {
+  constructor(label = "", value = "") {
+    this.textContent = label;
+    this.value = value;
+    this.children = [];
+    this.dataset = {};
+  }
+  addEventListener(name, handler) { this[name] = handler; }
+  setAttribute(name, value) { this[name] = value; }
+  append(...items) { this.children.push(...items); }
+  replaceChildren(...items) { this.children = items; }
+  setCustomValidity() {}
+  focus() {}
+  scrollIntoView() {}
+}
+
+// Load the same classic scripts in page order using isolated, in-memory storage.
+function boot() {
+  const controls = new Map();
+  const storage = new Map();
+  const context = createContext({
+    assert, Option: Control, confirm: () => true, setInterval() {}, setTimeout,
+    location: { protocol: "file:", reload() {} },
+    document: {
+      querySelectorAll: () => [],
+      createElement: () => new Control(),
+      getElementById(id) {
+        assert.ok(html.includes('id="' + id + '"'), "Missing control " + id);
+        if (!controls.has(id)) controls.set(id, new Control());
+        return controls.get(id);
+      }
+    },
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key)
+    }
+  });
+  const run = (source) => runInContext(source, context);
+  scripts.forEach(run);
+  return run;
+}
+
+test("numeric answers preserve decimals and signs, output separators earn partial credit", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    const question = { topic: "SQL", prompt: "평균을 쓰시오", title: "평균", answer: "1.5", input: "15" };
+    study.current = { ...question };
+    await gradeStudy(false);
+    assert.equal(study.current.grade, "오답");
+    study.current = { ...question, exact: true, answer: "7:9", input: "7 9" };
+    await gradeStudy(false);
+    assert.equal(study.current.grade, "부분 정답");
+    assert.equal(automaticScore({answer:"-1.5", exact:true}, "1.5"), 0);
+    assert.equal(automaticScore({answer:"1.5", exact:true}, "15"), 0);
+  })()`);
+});
+
+test("editing clears the grade without double counting daily progress", () => {
+  boot()(`
+    const input = byId("answer");
+    input.value = questions[0].answer;
+    byId("form").submit({preventDefault() {}});
+    assert.equal(learningRows(null)[0].grade, "정답");
+    input.value = "wrong";
+    input.input({target:input});
+    assert.equal(learningRows(null).length, 0);
+    assert.equal(byId("result").hidden, true);
+    byId("form").submit({preventDefault() {}});
+    assert.equal(learningRows(null)[0].grade, "오답");
+    assert.equal(state.daily[dayKey()], 1);
+  `);
+});
+
+test("generated questions accept exact matches and manual grade corrections", () => {
+  boot()(`
+    addGeneratedQuestion({ ...questions[0], manual:true, verified:true });
+    navigate(questions.length - 1);
+    byId("answer").value = questions.at(-1).answer;
+    byId("form").submit({preventDefault() {}});
+    assert.equal(learningRows(null)[0].grade, "정답");
+    byId("self-partial").onclick();
+    assert.equal(learningRows(null)[0].grade, "부분 정답");
+    byId("self-retry").onclick();
+    assert.equal(learningRows(null)[0].grade, "오답");
+    assert.equal(state.daily[dayKey()], 1);
+  `);
+});
+
+const readyPaper = `
+  state.draft = {plan:Array(20).fill("C"), paper:Array(20).fill({...questions[0], topic:"C"})};
+  save();
+  paperType.value = "ai";
+  refreshPaper();
+`;
+
+test("failed exam save keeps the draft and previous result", () => {
+  boot()(`
+    startRound();
+    submitExam(false);
+    const previous = exam;
+    ${readyPaper}
+    const put = localStorage.setItem;
+    localStorage.setItem = (key, value) => {
+      if (key === examKey) throw Error("quota");
+      put(key, value);
+    };
+    startRound();
+    assert.equal(exam, previous);
+    assert.equal(stored(storageKey).draft.paper.length, 20);
+    assert.equal(stored(examKey).submitted, true);
+  `);
+});
+
+test("AI submission resets the builder and allows a second round", () => {
+  boot()(`
+    ${readyPaper}
+    startRound();
+    submitExam(false);
+    assert.equal(byId("paper-build").hidden, false);
+    assert.equal(byId("exam-start").disabled, true);
+    paperType.value = "basic";
+    refreshPaper();
+    startRound();
+    assert.equal(exam.round, 2);
+    assert.equal(exam.archive.length, 1);
+  `);
+});
+
+test("restore validates entries and rolls back a failed write", () => {
+  boot()(`
+    state.entries[0] = {answer:"test",status:"retry"};
+    save();
+    const original = localStorage.getItem(storageKey);
+    const backup = JSON.parse(JSON.stringify(snapshot()));
+    backup[storageKey].entries[0].status = "broken";
+    assert.throws(() => restore(backup), /백업/);
+    assert.equal(localStorage.getItem(storageKey), original);
+    backup[storageKey].entries = {};
+    backup[importKey] = [{number:1,title:"개념",topic:"SQL",grade:"오답"}];
+    const put = localStorage.setItem;
+    localStorage.setItem = (key, value) => {
+      if (key === importKey) throw Error("quota");
+      put(key, value);
+    };
+    assert.throws(() => restore(backup), /quota/);
+    assert.equal(localStorage.getItem(storageKey), original);
+    localStorage.setItem = put;
+    restore(snapshot());
+  `);
+});

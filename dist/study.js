@@ -94,7 +94,7 @@ function saveStudy() {
   try {
     localStorage.setItem(studyKey, JSON.stringify(study));
   } catch {
-    field("message").textContent = "저장 공간이 부족해 새로고침하면 최근 기록이 사라질 수 있습니다.";
+    byId("storage-warning").hidden = false;
   }
 }
 
@@ -231,10 +231,8 @@ async function gradeStudy(skip) {
   const input = current.input || "";
   const skipped = skip || /^(모르겠다|넘어가자|모르겠어요|모름)$/.test(input.trim());
   if (!skipped && !input.trim()) throw new Error("답안을 입력하거나 모르겠다를 선택하세요.");
-  const compact = (text) => text.toLowerCase().replace(/[\s,.:;'"()\[\]→]+/g, "");
-  const matched = current.exact ? input === current.answer : compact(input) === compact(current.answer);
-  const tokens = (text) => text.toLowerCase().match(/-?\d+(?:\.\d+)?|[a-z가-힣]+/g)?.join("|");
-  const format = current.exact && !matched && Boolean(tokens(input)) && tokens(input) === tokens(current.answer);
+  const matched = current.exact ? input === current.answer : isCorrect(current, input);
+  const format = current.exact && !matched && sameOutputValues(input, current.answer);
   let grade = matched ? "정답" : format ? "부분 정답" : "오답";
   let reason = format ? "출력 형식이 다릅니다. 구분자, 대소문자, 따옴표와 공백을 대조하세요." : "";
   if (skipped) {
@@ -246,6 +244,7 @@ async function gradeStudy(skip) {
       const assessment = JSON.parse(result.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""));
       if (!grades.includes(assessment.grade) || typeof assessment.reason !== "string") throw new Error();
       if (!matched && !format) grade = current.exact && assessment.grade === "정답" ? "부분 정답" : assessment.grade;
+      if (Number.isFinite(Number(current.answer)) && Number.isFinite(Number(input)) && Number(current.answer) !== Number(input)) grade = "오답";
       reason = assessment.reason;
     } catch {
       if (!format && !matched) {

@@ -101,7 +101,13 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
         <label for="answer">내 답안</label><textarea id="answer" placeholder="답안을 입력하세요" spellcheck="false"></textarea>
         <div class="actions"><button class="primary" type="submit">채점하기</button><button id="reveal" type="button">해설 보기</button><button class="next" id="next" type="button">다음</button></div>
       </form>
-      <section id="result" class="result" aria-live="polite" hidden><strong id="verdict"></strong><pre id="solution"></pre><p id="explanation"></p></section>
+      <section id="result" class="result" aria-live="polite" hidden>
+        <strong id="verdict"></strong><pre id="solution"></pre><p id="explanation"></p>
+        <div id="self-grade" hidden>
+          <p>모범 답안과 비교해 채점 결과를 선택하면 통계에 반영됩니다.</p>
+          <div class="actions"><button id="self-correct">정답</button><button id="self-partial">부분 정답</button><button id="self-retry">오답</button></div>
+        </div>
+      </section>
       <details id="ai-controls" class="ai-controls">
         <summary>AI 학습 도구</summary>
         <div class="actions">

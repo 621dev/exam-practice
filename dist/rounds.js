@@ -45,8 +45,8 @@ byId("paper-build").onclick = async () => {
     }
     state.paperCounts = counts;
     state.draft = { plan: createPlan(counts), paper: [] };
-    save();
   }
+  if (!save()) return refreshPaper("저장 공간을 확보한 뒤 다시 준비하세요.");
   preparing = true;
   stopRequested = false;
   const { plan, paper } = state.draft;
@@ -60,7 +60,10 @@ byId("paper-build").onclick = async () => {
         previous: paper.map((item) => item.title.slice(0, 100))
       });
       paper.push({ ...question, topic });
-      save();
+      if (!save()) {
+        message = "최근 문항을 저장하지 못해 준비를 중단했습니다. 백업 후 저장 공간을 확보하세요.";
+        break;
+      }
     }
     if (paper.length < 20) message = "중단됨";
   } catch (error) {
@@ -89,14 +92,20 @@ function startRound() {
   if (ai && state.draft?.paper.length !== 20) return;
   const archive = allRounds().map(({ archive, ...round }) => round);
   const now = Date.now();
-  exam = {
+  const candidate = {
     archive, round: archive.length + 1, paper: ai ? state.draft.paper : null,
     index: 0, answers: Array(20).fill(""), flags: Array(20).fill(false), times: Array(20).fill(0),
     last: now, deadline: now + examDuration, submitted: false
   };
-  saveExam();
-  if (ai) delete state.draft;
-  save();
+  if (!saveExam(candidate)) {
+    byId("exam-storage").textContent = "시험을 저장할 공간이 부족해 시작하지 못했습니다. 준비한 시험지와 이전 회차를 유지했습니다.";
+    return;
+  }
+  exam = candidate;
+  if (ai) {
+    delete state.draft;
+    save();
+  }
   renderExam();
   byId("exam-number").focus();
 }
@@ -126,10 +135,9 @@ function automaticScore(question, input) {
   if (!input.trim()) return 0;
   if (question.exact && input === question.answer) return 5;
   if (!question.exact && isCorrect(question, input)) return 5;
-  const tokens = (value) => value.toLowerCase().match(/-?\d+(?:\.\d+)?|[a-z가-힣]+/g) || [];
-  const expected = tokens(question.answer);
-  const actual = tokens(input);
-  if (expected.length && expected.join("|") === actual.join("|")) return 2.5;
+  const expected = outputValues(question.answer);
+  const actual = outputValues(input);
+  if (sameOutputValues(input, question.answer)) return 2.5;
   if (expected.length < 2 || actual.length > expected.length || !/[\d,\n]/.test(question.answer)) return 0;
   const correct = expected.filter((value, index) => value === actual[index]).length;
   return Math.round(10 * correct / expected.length) / 2;

@@ -16,8 +16,10 @@ try {
 function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
+    return true;
   } catch {
     byId("storage-warning").hidden = false;
+    return false;
   }
 }
 
@@ -27,7 +29,7 @@ function normalize(value) {
     .replace(/[~～,;|\\\[\]\s]+/g, " ").trim();
 }
 
-const statusNames = { correct: "정답", retry: "오답", manual: "직접 확인", reveal: "해설 확인" };
+const statusNames = { correct: "정답", partial: "부분 정답", retry: "오답", manual: "직접 확인", reveal: "해설 확인" };
 const topics = ["전체", "프로그래밍", "데이터베이스", "네트워크", "소프트웨어 테스트", "운영체제", "정보보안", "기타"];
 const topicFilter = byId("topic-filter");
 topicFilter.replaceChildren(...topics.map((topic) => new Option(topic, topic)));
@@ -49,7 +51,17 @@ function isCorrect(question, value) {
   return [question.answer, ...(question.aliases || [])].some((answer) => normalize(answer) === normalize(value));
 }
 
-function render(focus = false) {
+function outputValues(text) {
+  return text.toLowerCase().match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?|[\p{L}_]+|[^\s,;:'"()\[\]]/gu) || [];
+}
+
+function sameOutputValues(input, expected) {
+  const values = outputValues(expected);
+  const actual = outputValues(input);
+  return values.length > 0 && values.length === actual.length && values.every((value, i) => value === actual[i]);
+}
+
+function render(focus = false, editing = false) {
   const visible = visibleQuestions();
   const position = visible.indexOf(state.index);
   const hasQuestions = position !== -1;
@@ -77,9 +89,10 @@ function render(focus = false) {
   byId("material").hidden = !question.material;
   byId("hint").textContent = question.hint;
   if (focus) byId("concept").open = false;
-  byId("answer").value = entry.answer || "";
+  if (!editing) byId("answer").value = entry.answer || "";
   byId("answer").setCustomValidity("");
   byId("result").hidden = !entry.status;
+  byId("self-grade").hidden = !question.manual || !entry.answer?.trim() || !entry.status;
   byId("verdict").textContent = statusNames[entry.status] || "";
   byId("solution").textContent = question.answer;
   byId("explanation").textContent = question.explain;
@@ -129,8 +142,9 @@ topicFilter.addEventListener("change", () => {
 
 function setStatus(status) {
   const entry = state.entries[state.index];
-  if (status !== "reveal" && !entry?.status) markDaily(1);
-  state.entries[state.index] = { answer: byId("answer").value, status, recorded: Date.now() };
+  const counted = entry?.counted ?? Boolean(entry?.status && entry.status !== "reveal");
+  if (status !== "reveal" && !counted) markDaily(1);
+  state.entries[state.index] = { answer: byId("answer").value, status, recorded: Date.now(), counted: counted || status !== "reveal" };
   save();
   render();
 }
@@ -138,7 +152,12 @@ function setStatus(status) {
 byId("answer").addEventListener("input", (event) => {
   event.target.setCustomValidity("");
   const entry = state.entries[state.index] || {};
-  state.entries[state.index] = { ...entry, answer: event.target.value };
+  state.entries[state.index] = {
+    answer: event.target.value,
+    counted: entry.counted ?? Boolean(entry.status && entry.status !== "reveal")
+  };
+  if (entry.status) render(false, true);
+  byId("ai-message").textContent = "";
   save();
 });
 byId("form").addEventListener("submit", (event) => {
@@ -150,8 +169,12 @@ byId("form").addEventListener("submit", (event) => {
     input.reportValidity();
     return;
   }
-  setStatus(question.manual ? "manual" : isCorrect(question, input.value) ? "correct" : "retry");
+  if (question.manual) setStatus(input.value === question.answer ? "correct" : "manual");
+  else setStatus(isCorrect(question, input.value) ? "correct" : "retry");
 });
+for (const grade of ["correct", "partial", "retry"]) {
+  byId("self-" + grade).onclick = () => setStatus(grade);
+}
 byId("reveal").addEventListener("click", () => {
   if (!state.entries[state.index]?.status) setStatus("reveal");
 });

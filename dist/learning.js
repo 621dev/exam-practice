@@ -58,7 +58,7 @@ function learningRows(session) {
   const rows = (session?.history || []).filter((item) => grades.includes(item.grade)).map((item) => ({ ...item, source: "맞춤" }));
   for (const [index, entry] of Object.entries(state.entries)) {
     const item = questions[index];
-    if (!item || !["correct", "retry"].includes(entry.status)) continue;
+    if (!item || !["correct", "partial", "retry"].includes(entry.status)) continue;
     rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", input: entry.answer, grade: statusNames[entry.status], recorded: entry.recorded });
   }
   for (const round of allRounds()) rows.push(...roundRows(round));
@@ -172,7 +172,12 @@ function parseMarkdown(text) {
 }
 
 function backupKeys() { return [storageKey, studyKey, examKey, intervalKey, importKey]; }
-function snapshot() { return Object.fromEntries(backupKeys().map((key) => [key, stored(key)])); }
+function snapshot() {
+  return {
+    [storageKey]: state, [studyKey]: study || stored(studyKey), [examKey]: exam,
+    [intervalKey]: stored(intervalKey), [importKey]: imported
+  };
+}
 
 function restore(data) {
   const practice = data?.[storageKey];
@@ -182,22 +187,40 @@ function restore(data) {
   const validQuestion = (item) => item && ["title", "prompt", "answer", "explain"].every((key) => typeof item[key] === "string");
   const validGrade = (item) => item && grades.includes(item.grade) && typeof item.title === "string" && typeof item.topic === "string";
   const invalid = () => { throw new Error("학습 백업 파일의 항목을 확인하세요."); };
+  const dictionary = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
+  const validLevel = (value) => nonnegative(value) && value < stages.length;
+  const validIndex = (key, length) => nonnegative(Number(key)) && String(Number(key)) === key && Number(key) < length;
+  const count = questions.length - (state.generated?.length || 0) + (practice?.generated?.length || 0);
+  if (!dictionary(practice?.entries) || Object.entries(practice.entries).some(([key, entry]) =>
+    !validIndex(key, count) || typeof entry?.answer !== "string" ||
+    (entry.status != null && !Object.hasOwn(statusNames, entry.status)))) invalid();
+  if (practice.daily && (!dictionary(practice.daily) || !Object.values(practice.daily).every(nonnegative))) invalid();
+  if (practice.reviews && (!dictionary(practice.reviews) || Object.values(practice.reviews).some((review) =>
+    !nonnegative(review?.step) || review.step > 4 || !Number.isFinite(Date.parse(review.due))))) invalid();
+  if (session != null && (!dictionary(session) || !nonnegative(session.start) || !dictionary(session.weak) ||
+      !Array.isArray(session.counts) || session.counts.length !== 3 || !session.counts.every(nonnegative) ||
+      !subjects.every((topic) => validLevel(session.levels?.[topic])) || !Array.isArray(session.history) ||
+      session.history.some((item) => !subjects.includes(item?.topic) || ![...grades, "채점 제외"].includes(item.grade)))) invalid();
   const validPaper = (paper) => Array.isArray(paper) && paper.every((item) => validQuestion(item) && subjects.includes(item.topic));
   const validRound = (round) => round && Array.isArray(round.answers) && round.answers.length === 20 &&
     round.answers.every((answer) => typeof answer === "string") && Number.isFinite(round.deadline) &&
     Number.isInteger(round.index) && mockQuestions[round.index] &&
     (!round.paper || (validPaper(round.paper) && round.paper.length === 20)) &&
     (!round.times || (Array.isArray(round.times) && round.times.length === 20 && round.times.every(Number.isFinite))) &&
-    (!round.flags || Array.isArray(round.flags)) &&
-    (!round.scores || Object.values(round.scores).every((score) => Number.isFinite(score) && score >= 0 && score <= 5));
+    typeof round.submitted === "boolean" &&
+    (!round.flags || (Array.isArray(round.flags) && round.flags.length === 20 && round.flags.every((flag) => typeof flag === "boolean"))) &&
+    (!round.scores || (dictionary(round.scores) && Object.entries(round.scores).every(([key, score]) =>
+      validIndex(key, 20) && Number.isFinite(score) && score >= 0 && score <= 5 && Number.isInteger(score * 2))));
   if (practice?.draft && (!Array.isArray(practice.draft.plan) || practice.draft.plan.length !== 20 ||
       !practice.draft.plan.every((topic) => subjects.includes(topic)) ||
       !validPaper(practice.draft.paper) || practice.draft.paper.length > 20)) invalid();
-  if (attempt?.archive && (!Array.isArray(attempt.archive) || !attempt.archive.every(validRound))) invalid();
+  if (attempt?.archive && (!Array.isArray(attempt.archive) || !attempt.archive.every((item) => validRound(item) && item.submitted && !item.archive))) invalid();
   if (!backupKeys().every((key) => Object.hasOwn(data || {}, key))) invalid();
-  if (config && (!Number.isSafeInteger(config.interval) || config.interval < 1 || !Number.isSafeInteger(config.start) || config.start < 0)) invalid();
+  if (config != null && (!Number.isSafeInteger(config.interval) || config.interval < 1 ||
+      !nonnegative(config.start) || config.start > gradedRecords(session).length)) invalid();
   if (config?.rules) {
-    if (!config.rules.fixed || config.rules.down >= config.rules.up) invalid();
+    if (!dictionary(config.rules.fixed) || !Object.entries(config.rules.fixed).every(([name, level]) => subjects.includes(name) && validLevel(level)) || config.rules.down >= config.rules.up) invalid();
     for (const [key, [, , min, max, step]] of Object.entries(ruleSpecs)) {
       const value = config.rules[key];
       if (!Number.isFinite(value) || value < min || value > (max ?? Number.MAX_SAFE_INTEGER) || (!step && !Number.isInteger(value))) invalid();
@@ -210,14 +233,25 @@ function restore(data) {
       (attempt && !validRound(attempt)) ||
       (data[importKey] && (!Array.isArray(data[importKey]) || !data[importKey].every(validGrade)))) invalid();
   if (!confirm("현재 학습 기록과 설정을 백업 내용으로 교체할까요?")) return;
-  const previous = snapshot();
-  function write(values) {
-    for (const key of backupKeys()) {
-      if (values[key] == null) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(values[key]));
-    }
+  const changes = backupKeys().map((key) => ({
+    key, before: localStorage.getItem(key), after: data[key] == null ? null : JSON.stringify(data[key])
+  }));
+  const growth = (change) => (change.after?.length || 0) - (change.before?.length || 0);
+  changes.sort((a, b) => growth(a) - growth(b));
+  function write(key, value) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   }
-  try { write(data); } catch (error) { write(previous); throw error; }
+  const applied = [];
+  try {
+    for (const change of changes) {
+      write(change.key, change.after);
+      applied.push(change);
+    }
+  } catch (error) {
+    for (const change of applied.reverse()) write(change.key, change.before);
+    throw error;
+  }
   location.reload();
 }
 
