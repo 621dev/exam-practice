@@ -319,6 +319,7 @@ test("subscription panel shows the current account and clears stale data", async
 });
 
 test("local grading skips AI for decisive answers and optional feedback never rescores", async () => {
+  assert.ok(!html.includes('id="study-fast"'));
   await boot()(`(async () => {
     await showStudy();
     let calls = 0;
@@ -326,9 +327,9 @@ test("local grading skips AI for decisive answers and optional feedback never re
       calls++;
       return { text: payload.content.question ? "feedback" : JSON.stringify({ grade:"정답", reason:"동의어" }) };
     };
-    const check = async (answer, input, expected, exact = true, fast = false) => {
+    const check = async (answer, input, expected, exact = true) => {
       study.current = {topic:"C", number:study.history.length+1, title:"test", prompt:"result", answer, input, exact, work:"steps", explain:"solution"};
-      await gradeStudy(false, fast);
+      await gradeStudy(false);
       assert.equal(study.current.grade, expected);
     };
     await check("1", "1", "정답");
@@ -336,14 +337,19 @@ test("local grading skips AI for decisive answers and optional feedback never re
     await check("7:9", "7 9", "부분 정답");
     await check("7:9", "7:8", "부분 정답");
     await check("7:9", "9:7", "오답");
-    await check("원자성", "atomicity", "오답", false, true);
     assert.equal(calls, 0);
     await check("원자성", "atomicity", "정답", false);
     assert.equal(calls, 1);
     await field("feedback").click();
     assert.equal(calls, 2);
-    assert.equal(study.current.reply, "feedback");
-    assert.equal(study.history.length, 7);
-    assert.equal(study.counts.reduce((a,b) => a+b,0), 7);
+    assert.equal(study.current.detail, "feedback");
+    field("question").value = "예시를 보여줘";
+    api = async () => ({ text: "example" });
+    await field("ask").click();
+    assert.equal(study.current.reply, "example");
+    assert.equal(field("detail").textContent, "feedback");
+    assert.equal(study.current.grade, "정답");
+    assert.equal(study.history.length, 6);
+    assert.equal(study.counts.reduce((a,b) => a+b,0), 6);
   })()`);
 });

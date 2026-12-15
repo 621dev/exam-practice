@@ -139,8 +139,9 @@ function renderStudy() {
     field(id).value = current[id === "answer" ? "input" : "work"] || "";
     field(id).readOnly = graded || busy;
   }
-  for (const id of ["grade", "fast", "fast-help", "skip", "learn", "hint"]) field(id).hidden = graded;
+  for (const id of ["grade", "skip", "learn", "hint"]) field(id).hidden = graded;
   field("result").hidden = !graded;
+  field("detail").textContent = current.detail || "";
   field("reply").textContent = current.reply || "";
   if (!graded) return;
   field("grade-label").textContent = current.grade + (current.skipped ? " (미작성)" : "") + (current.help && !current.excluded ? " · 개념 설명 후" : "");
@@ -230,7 +231,7 @@ function numericVerdict(current, input) {
   return expected.some((v, i) => actual[i] === v) ? "부분 정답" : "오답";
 }
 
-async function gradeStudy(skip, fast = false) {
+async function gradeStudy(skip) {
   const current = study.current;
   if (current.grade) return;
   const input = current.input || "";
@@ -246,9 +247,9 @@ async function gradeStudy(skip, fast = false) {
     reason = "미작성입니다. 아래 풀이를 단계별로 확인하세요.";
   } else if (!current.excluded && !matched && !format) {
     const numeric = numericVerdict(current, input);
-    if (numeric || fast) {
-      grade = numeric || "오답";
-      reason = numeric ? "숫자와 출력 순서를 모범 답안과 대조했습니다." : "즉시 채점 · 등록된 정답과 일치하지 않습니다. 해설을 확인하세요.";
+    if (numeric) {
+      grade = numeric;
+      reason = "숫자와 출력 순서를 모범 답안과 대조했습니다.";
     } else {
       field("message").textContent = "AI가 답안의 의미와 부분 점수를 확인하고 있습니다…";
       try {
@@ -317,18 +318,18 @@ for (const id of ["hint", "learn"]) {
   });
 }
 studyAction("grade", () => gradeStudy(false));
-studyAction("fast", () => gradeStudy(false, true));
 studyAction("skip", () => gradeStudy(true));
 studyAction("next", nextStudy);
 studyAction("advance", nextStudy);
-async function askStudy(question) {
+async function askStudy(question, target = "reply") {
   if (!question) throw new Error("질문을 입력하세요.");
-  const { reply, ...current } = study.current;
+  const { reply, detail, ...current } = study.current;
+  if (target === "reply" && detail) current.detail = detail;
   const result = await api("/api/ai", { task: "tutor", content: { question, current } });
-  study.current.reply = result.text;
+  study.current[target] = result.text;
   saveStudy();
 }
 studyAction("ask", () => askStudy(field("question").value.trim()));
-studyAction("feedback", () => askStudy("제출한 답안과 풀이 과정을 검토하고, 오류 지점과 검산 방법을 간단히 설명해 주세요."));
+studyAction("feedback", () => askStudy("채점 결과를 유지하고 핵심 개념과 단계별 풀이를 설명해 주세요. 제출한 풀이가 있으면 단계별로 검토하고, 오답이면 답안의 차이와 가능한 실수 원인, 검산법을 설명해 주세요. 미작성한 풀이 과정은 추측하지 마세요.", "detail"));
 field("organize").addEventListener("click", organizeStudy);
 field("mode").addEventListener("click", showStudy);
