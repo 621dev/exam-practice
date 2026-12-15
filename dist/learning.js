@@ -116,7 +116,10 @@ function renderMistakes() {
     const details = document.createElement("details");
     details.append(element("summary", [row.source + " " + row.number + "번", row.topic, row.grade, row.title].join(" · ")));
     addReviewSchedule(details, row);
-    for (const text of [row.prompt !== row.title && row.prompt, row.material, "내 답안  " + (row.input || "미작성"),
+    if (row.prompt && row.prompt !== row.title) details.append(element("p", row.prompt));
+    if (row.material) details.append(materialBlock(row.material));
+    details.append(annotationTools(row, row.source + " " + row.number + "번"));
+    for (const text of ["내 답안  " + (row.input || "미작성"),
       "정답  " + (row.answer || "기록 없음"), row.reason, row.explain]) {
       if (text) details.append(element("p", text));
     }
@@ -140,12 +143,9 @@ function renderMistakes() {
 }
 
 function openLearning(name) {
-  for (const mode of ["topic","mock","study","dashboard","review","bank"]) {
-    byId(mode + "-page").hidden = mode !== name;
-    byId(mode + "-mode").setAttribute("aria-pressed", mode === name);
-  }
-  state.mode = name;
-  save();
+  selectPage(name);
+  if (name === "saved") return renderSaved();
+  if (name === "concepts") return renderConcepts(true);
   if (name === "bank") return openBank();
   const session = study || stored(studyKey);
   const rows = learningRows(session);
@@ -188,6 +188,10 @@ function restore(data) {
   const validQuestion = (item) => item && ["title", "prompt", "answer", "explain"].every((key) => typeof item[key] === "string");
   const validGrade = (item) => item && grades.includes(item.grade) && typeof item.title === "string" && typeof item.topic === "string";
   const invalid = () => { throw new Error("학습 백업 파일의 항목을 확인하세요."); };
+  if (practice?.codeSize != null && (!Number.isInteger(practice.codeSize) || practice.codeSize < 12 || practice.codeSize > 26)) invalid();
+  if (practice?.annotations && (!dictionary(practice.annotations) || Object.values(practice.annotations).some((record) =>
+    !dictionary(record?.item) || typeof record.item.title !== "string" || typeof record.note !== "string" ||
+    typeof record.star !== "boolean" || typeof record.source !== "string"))) invalid();
   const dictionary = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
   const validLevel = (value) => nonnegative(value) && value < stages.length;
@@ -305,5 +309,7 @@ picker.onchange = async () => {
     if (["review","dashboard"].includes(state.mode)) openLearning(state.mode);
   } catch (error) { status.textContent = error.message; }
 };
-for (const mode of ["review","dashboard"]) byId(mode + "-mode").onclick = () => openLearning(mode);
+for (const mode of ["review","dashboard","saved","concepts"]) byId(mode + "-mode").onclick = () => openLearning(mode);
+for (const id of ["saved-filter","saved-search"]) byId(id).oninput = renderSaved;
+for (const id of ["concepts-filter","concepts-search"]) byId(id).oninput = () => renderConcepts();
 for (const id of ["review-topic","review-grade","review-query","due-only"]) byId(id).oninput = renderMistakes;

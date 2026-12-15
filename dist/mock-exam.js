@@ -87,7 +87,10 @@ function renderExamResults(round = exam) {
     summary.textContent = `${index + 1}번 · ${question.topic} · ${input.trim() ? grade : "미응답"} · ${points}점 · ${duration(round.times?.[index])}`;
     details.append(summary);
     addScoreControl(details, round, index, question);
-    const content = [question.prompt, question.material, `내 답안  ${input || "미응답"}`, `모범 답안  ${question.answer}`, question.explain].filter(Boolean);
+    details.append(element("p", question.prompt));
+    if (question.material) details.append(materialBlock(question.material));
+    details.append(annotationTools(question, question.source + " " + question.number + "번"));
+    const content = [`내 답안  ${input || "미응답"}`, `모범 답안  ${question.answer}`, question.explain].filter(Boolean);
     for (const text of content) {
       const paragraph = document.createElement("p");
       paragraph.className = "exam-answer";
@@ -121,8 +124,7 @@ function renderExam() {
     byId("exam-flag").checked = Boolean(exam.flags?.[exam.index]);
     byId("exam-number").textContent = `${exam.index + 1} / ${mockQuestions.length}번`;
     byId("exam-prompt").textContent = question.prompt;
-    byId("exam-material").textContent = question.material || "";
-    byId("exam-material").hidden = !question.material;
+    showMaterial(byId("exam-material"), question.material);
     byId("exam-answer").value = exam.answers[exam.index];
     byId("exam-previous").disabled = exam.index === 0;
     byId("exam-next").disabled = exam.index === mockQuestions.length - 1;
@@ -153,18 +155,9 @@ function submitExam(expired) {
 }
 
 function showMode(mock) {
-  for (const name of ["dashboard", "review", "bank"]) {
-    byId(name + "-page").hidden = true;
-    byId(name + "-mode").setAttribute("aria-pressed", false);
-  }
-  byId("study-page").hidden = true;
-  byId("study-mode").setAttribute("aria-pressed", false);
-  byId("mock-page").hidden = !mock;
-  byId("topic-page").hidden = mock;
-  byId("mock-mode").setAttribute("aria-pressed", mock);
-  byId("topic-mode").setAttribute("aria-pressed", !mock);
-  state.mode = mock ? "mock" : "topic";
-  save();
+  selectPage(mock ? "mock" : "topic");
+  if (!mock) render();
+  else if (exam?.submitted) renderExam();
 }
 
 byId("topic-mode").addEventListener("click", () => showMode(false));

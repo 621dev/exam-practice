@@ -22,18 +22,47 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 .breakdown{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 110px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 #mistakes details{overflow-wrap:anywhere}#mistakes p{white-space:pre-wrap}
 </style>
-<header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">설정</button></div></header>
+<link rel="stylesheet" href="workspace.css">
+<header><div><span class="brand">정보처리기사 실기</span>
+  <div class="tools">
+    <button id="code-smaller" aria-label="코드 글자 작게">A−</button>
+    <output id="code-size" aria-label="코드 글자 크기"></output>
+    <button id="code-larger" aria-label="코드 글자 크게">A+</button>
+    <button id="theme-switch" aria-pressed="false">다크 모드</button>
+    <button id="settings-toggle" type="button" aria-controls="settings-page">설정</button>
+  </div>
+</div></header>
 <main id="practice-page">
   <div class="quiet"><span id="sync-status" role="status"></span> <button id="sync-retry" hidden>저장 재시도</button></div>
   <p id="storage-warning" role="alert" hidden>브라우저 저장 공간이 부족해 최근 변경 사항을 저장하지 못했습니다.</p>
   <nav class="mode-nav" aria-label="문제 풀이 방식">
     <button id="dashboard-mode" type="button">학습 대시보드</button>
+    <span>문제 풀이</span>
     <button id="topic-mode" type="button" aria-pressed="true">주제별 연습</button>
-    <button id="mock-mode" type="button" aria-pressed="false">실전 모의고사</button>
     <button id="study-mode" type="button" aria-pressed="false">맞춤 연습</button>
+    <button id="mock-mode" type="button" aria-pressed="false">실전 모의고사</button>
+    <span>복습과 자료</span>
     <button id="review-mode" type="button">오답노트</button>
+    <button id="saved-mode" type="button">즐겨찾기 · 메모</button>
+    <button id="concepts-mode" type="button">개념정리</button>
     <button id="bank-mode" type="button">문제은행</button>
   </nav>
+  <section id="saved-page" hidden>
+    <h1 tabindex="-1">즐겨찾기 · 메모</h1>
+    <div class="metrics">
+      <label>보기<select id="saved-filter"><option value="all">전체</option><option value="star">즐겨찾기</option><option value="note">메모</option></select></label>
+      <label>검색<input id="saved-search" type="search" placeholder="제목, 문제, 메모"></label>
+    </div>
+    <p id="saved-count" role="status"></p><div id="saved-items"></div>
+  </section>
+  <section id="concepts-page" hidden>
+    <h1 tabindex="-1">개념정리</h1>
+    <div class="metrics">
+      <label>분야<select id="concepts-filter"></select></label>
+      <label>검색<input id="concepts-search" type="search" placeholder="개념 이름, 설명"></label>
+    </div>
+    <p id="concepts-count" role="status"></p><div id="concepts-items"></div>
+  </section>
   <section id="bank-page" hidden>
     <h1 tabindex="-1">문제은행</h1>
     <div class="metrics"><label>출처<select id="bank-source"></select></label><label>문제 검색<input type="search" id="bank-query" placeholder="분야, 개념, 문제 내용"></label></div>
@@ -41,23 +70,27 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   </section>
   <section id="dashboard-page" hidden>
     <h1 tabindex="-1">학습 대시보드</h1>
-    <section class="card" style="margin-top:18px">
+    <div class="metrics" id="metrics"></div>
+    <div class="overview-grid">
+    <section class="card daily-card">
       <h2 id="daily-progress">오늘의 학습</h2>
-      <form id="goal-form" class="metrics">
+      <progress id="goal-progress" aria-label="오늘의 학습 목표"></progress>
+      <button id="due-link">오늘의 복습</button>
+      <details><summary>학습 목표 설정</summary><form id="goal-form" class="metrics">
         <label>시험일<input type="date" id="test-date"></label>
         <label>하루 목표 문항 수<input type="number" id="daily-goal" min="1" max="999" required></label>
         <button class="primary">목표 저장</button>
-      </form>
-      <button id="due-link">오늘의 복습</button>
+      </form></details>
     </section>
-    <section class="card" style="margin-top:18px"><h2>모의고사 성적 추이</h2><div id="score-chart"></div></section>
-    <div class="metrics" id="metrics"></div>
+    <section class="card"><h2>최근 7일 학습량</h2><div id="week-chart"></div></section>
+    <section class="card"><h2>모의고사 성적 추이</h2><div id="score-chart"></div></section>
     <section class="card"><h2>분야별 정답률</h2>
       <p class="quiet">문항별 기록이 있는 답안 중 완전히 맞힌 비율입니다. 부분 정답은 별도로 집계합니다.</p>
       <div id="breakdown"></div>
-      <h2 style="margin-top:24px">복습할 개념</h2><p id="weak-topics" class="ai-text"></p>
-      <h2 style="margin-top:24px">맞춤 연습 난이도 변화</h2><p id="level-history" class="ai-text"></p>
     </section>
+    <section class="card"><h2>복습할 개념</h2><p id="weak-topics" class="ai-text"></p></section>
+    <section class="card"><h2>맞춤 연습 난이도 변화</h2><p id="level-history" class="ai-text"></p></section>
+    </div>
   </section>
   <section id="review-page" hidden>
     <h1 tabindex="-1">오답노트</h1>
@@ -78,6 +111,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       <button id="study-next" class="primary" type="button">시작하기</button>
       <div id="study-body" hidden>
         <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
+        <div id="study-tools"></div>
         <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
         <p id="study-help" class="ai-text"></p>
         <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
@@ -103,6 +137,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <article class="card" aria-labelledby="title">
       <p class="meta" id="number"></p><h2 id="title" tabindex="-1"></h2>
       <p class="prompt" id="prompt"></p><pre id="material" hidden></pre>
+      <div id="topic-tools"></div>
       <details id="concept"><summary>개념 보기</summary><p id="hint"></p></details>
       <form id="form">
         <label for="answer">내 답안</label><textarea id="answer" placeholder="답안을 입력하세요" spellcheck="false"></textarea>
@@ -234,6 +269,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script type="application/json" id="sqlite-state"><!--learning-state--></script>
 <script src="storage.js"></script>
 <script src="questions.js"></script>
+<script src="workspace.js"></script>
 <script src="app.js"></script>
 <script src="ai.js"></script>
 <script src="mock-exam.js"></script>

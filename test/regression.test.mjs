@@ -13,6 +13,7 @@ class Control {
     this.value = value;
     this.children = [];
     this.dataset = {};
+    this.style = {setProperty() {}};
   }
   addEventListener(name, handler) { this[name] = handler; }
   setAttribute(name, value) { this[name] = value; }
@@ -31,6 +32,7 @@ function boot() {
     assert, Option: Control, confirm: () => true, setInterval() {}, setTimeout,
     location: { protocol: "file:", reload() {} },
     document: {
+      documentElement: new Control(),
       querySelectorAll: () => [],
       createElement: () => new Control(),
       getElementById(id) {
@@ -156,5 +158,49 @@ test("restore validates entries and rolls back a failed write", () => {
     assert.equal(localStorage.getItem(storageKey), original);
     localStorage.setItem = put;
     restore(snapshot());
+  `);
+});
+
+test("appearance and question notes survive saving and can be searched", () => {
+  boot()(`
+    byId("theme-switch").onclick();
+    byId("code-larger").onclick();
+    const [star, toggle, note] = byId("topic-tools").children[0].children;
+    star.onclick();
+    toggle.onclick();
+    note.value = "복습 키워드";
+    note.oninput();
+    const savedState = JSON.parse(localStorage.getItem(storageKey));
+    assert.equal(savedState.dark, true);
+    assert.equal(savedState.codeSize, 16);
+    assert.equal(Object.values(savedState.annotations)[0].star, true);
+    byId("saved-search").value = "키워드";
+    openLearning("saved");
+    assert.equal(byId("saved-items").children.length, 1);
+    byId("saved-search").value = "missing-test-string";
+    renderSaved();
+    assert.equal(byId("saved-items").children.length, 0);
+  `);
+});
+
+test("concept search and weekly dashboard render independently", () => {
+  boot()(`
+    openLearning("concepts");
+    assert.ok(byId("concepts-items").children.length > 0);
+    byId("concepts-search").value = "missing-test-string";
+    renderConcepts();
+    assert.equal(byId("concepts-items").children.length, 0);
+    openLearning("dashboard");
+    assert.equal(byId("week-chart").children.length, 7);
+  `);
+});
+
+test("highlighting preserves code and treats markup as text", () => {
+  boot()(`
+    const code = 'int x = 2;\\n  print("<b>");';
+    const pre = materialBlock(code);
+    assert.equal(pre.children.length, 2);
+    assert.ok(pre.children[0].children.some(t => t.className === "token-keyword"));
+    assert.equal(pre.children.map(line => line.children.map(t => t.textContent ?? t).join("")).join("\\n"), code);
   `);
 });

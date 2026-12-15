@@ -73,6 +73,7 @@ function render(focus = false, editing = false) {
   byId("number").hidden = !hasQuestions;
   byId("form").hidden = !hasQuestions;
   if (!hasQuestions) {
+    byId("topic-tools").replaceChildren();
     byId("title").textContent = "이 주제에 등록된 문제가 없습니다.";
     for (const id of ["prompt", "material", "concept", "result"]) byId(id).hidden = true;
     return;
@@ -85,8 +86,8 @@ function render(focus = false, editing = false) {
   byId("concept").hidden = false;
   byId("title").textContent = question.title;
   byId("prompt").textContent = question.prompt;
-  byId("material").textContent = question.material || "";
-  byId("material").hidden = !question.material;
+  showMaterial(byId("material"), question.material);
+  if (!editing) byId("topic-tools").replaceChildren(annotationTools(question, "주제별 연습"));
   byId("hint").textContent = question.hint;
   if (focus) byId("concept").open = false;
   if (!editing) byId("answer").value = entry.answer || "";
@@ -182,4 +183,5 @@ byId("next").addEventListener("click", () => {
   const visible = visibleQuestions();
   navigate(visible[visible.indexOf(state.index) + 1]);
 });
+setupAppearance();
 render();

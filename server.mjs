@@ -38,6 +38,8 @@ const files = {
   "/learning.js": ["learning.js", "text/javascript"],
   "/storage.js": ["storage.js", "text/javascript"],
   "/bank.js": ["bank.js", "text/javascript"],
+  "/workspace.js": ["workspace.js", "text/javascript"],
+  "/workspace.css": ["workspace.css", "text/css"],
   "/generation.js": ["generation.js", "text/javascript"],
   "/ai.js": ["ai.js", "text/javascript"]
 };

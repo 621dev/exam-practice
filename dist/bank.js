@@ -44,21 +44,8 @@ function renderBank() {
     const details = document.createElement("details");
     details.append(element("summary", [item.source, item.number + "번", item.topic, item.title].filter(Boolean).join(" · ")));
     if (item.prompt !== item.title) details.append(element("p", item.prompt));
-    if (item.material) details.append(element("pre", item.material));
-    const practice = element("button", "주제별 연습에서 풀기");
-    practice.onclick = () => {
-      let index = questions.findIndex((question) => question.prompt === item.prompt && (question.material || "") === (item.material || ""));
-      if (index < 0) {
-        const { title, prompt, material, answer, explain, hint, aliases, verified } = item;
-        addGeneratedQuestion({ title, prompt, material, answer, explain, aliases, verified,
-          hint: hint || "등록된 힌트가 없습니다.", manual: true, topic: questionTopic(item), originLabel: item.source + " " + item.number + "번" });
-        index = questions.length - 1;
-      }
-      topicFilter.value = state.topic = "전체";
-      showMode(false);
-      navigate(index);
-    };
-    details.append(practice);
+    if (item.material) details.append(materialBlock(item.material));
+    details.append(annotationTools(item, item.source), practiceButton(item));
     return details;
   }));
 }

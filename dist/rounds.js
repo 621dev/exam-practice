@@ -249,6 +249,7 @@ function addReviewSchedule(details, row) {
 }
 
 function renderGoals(rows) {
+  renderWeek();
   byId("test-date").value = state.examDate || "";
   byId("daily-goal").value = state.goal || 10;
   const days = (Date.parse(state.examDate) - Date.parse(dayKey())) / 86400000;
@@ -287,6 +288,6 @@ refreshPaper();
 renderExam();
 if (exam && !exam.submitted) showMode(true);
 else if (state.mode === "study") showStudy();
-else if (["dashboard", "review", "bank"].includes(state.mode)) openLearning(state.mode);
+else if (libraryModes.includes(state.mode)) openLearning(state.mode);
 else showMode(state.mode === "mock");
 setInterval(updateExamTime, 1000);

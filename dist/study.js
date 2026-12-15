@@ -99,16 +99,8 @@ function saveStudy() {
 }
 
 async function showStudy() {
-  for (const name of ["dashboard", "review", "bank"]) {
-    byId(name + "-page").hidden = true;
-    byId(name + "-mode").setAttribute("aria-pressed", false);
-  }
-  byId("mock-page").hidden = byId("topic-page").hidden = true;
-  field("page").hidden = false;
-  for (const mode of ["mock", "topic", "study"]) byId(mode + "-mode").setAttribute("aria-pressed", mode === "study");
-  state.mode = "study";
-  save();
-  if (study) return;
+  selectPage("study");
+  if (study) return renderStudy();
   try {
     study = JSON.parse(learningStorage.getItem(studyKey));
     if (!study) {
@@ -139,8 +131,8 @@ function renderStudy() {
   if (!current) return;
   field("number").textContent = `문제 ${current.number} · ${current.topic} · ${current.level}` + (current.verified ? " · AI 검증 완료" : "");
   field("prompt").textContent = current.prompt;
-  field("material").hidden = !current.material;
-  field("material").textContent = current.material || "";
+  showMaterial(field("material"), current.material);
+  field("tools").replaceChildren(annotationTools(current, "맞춤 " + current.number + "번"));
   field("help").textContent = current.help ? current.hint + (current.excluded ? " (채점 제외)" : " (개념 설명 후)") : "";
   for (const id of ["answer", "work"]) {
     field(id).value = current[id === "answer" ? "input" : "work"] || "";
