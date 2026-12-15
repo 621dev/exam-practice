@@ -12,10 +12,19 @@ header div{display:flex;justify-content:space-between;align-items:center;gap:12p
 input,select{width:100%;max-width:100%;font:inherit;border:1px solid #9db4aa;border-radius:9px;padding:8px 11px;background:#fcfefd;color:inherit}
 fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24px}legend{font-weight:700;font-size:1.15rem}label.check{display:flex;align-items:center;gap:8px}input[type=checkbox]{width:auto}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.ai-controls{margin-top:18px}.ai-controls .actions{align-items:end}.ai-controls .actions label{margin:0}.ai-text{white-space:pre-wrap;overflow-wrap:anywhere}.message{margin-top:10px}.connection{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.connection span{overflow-wrap:anywhere}.connection button{padding:4px 8px}@media(max-width:700px){.settings-grid{grid-template-columns:1fr}}
 </style>
+<style>
+.mode-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}.mode-nav [aria-pressed=true]{background:var(--green);color:#fff}.topic-control{max-width:250px;margin-bottom:18px}.topic-control label{margin-top:0}.exam-overview{margin-bottom:18px}.exam-overview .actions{align-items:center}.exam-clock{font-variant-numeric:tabular-nums}.exam-answer{white-space:pre-wrap;overflow-wrap:anywhere}.exam-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.exam-nav button{padding:7px 3px}.exam-nav [aria-current]{border:2px solid var(--green)}.exam-nav [data-answered=true]{background:#dff1e8}.exam-review li{border-top:1px solid var(--line);padding:12px 0}.exam-review summary{padding:4px 0}
+</style>
 <header><div><span>정보처리기사 실기</span><button id="settings-toggle" type="button" aria-controls="settings-page">AI 설정</button></div></header>
 <main id="practice-page">
-  <h1>실기 문제 연습</h1>
+  <nav class="mode-nav" aria-label="문제 풀이 방식">
+    <button id="topic-mode" type="button" aria-pressed="true">주제별 연습</button>
+    <button id="mock-mode" type="button" aria-pressed="false">실전 모의고사</button>
+  </nav>
+  <section id="topic-page">
+  <h1>주제별 연습</h1>
   <p class="intro">한 문제씩 풀고, 해설을 확인한 뒤 다음 문제로 넘어가세요.</p>
+  <div class="topic-control"><label for="topic-filter">연습 주제</label><select id="topic-filter"></select></div>
   <div class="layout">
     <aside class="card"><h2>문제 목록</h2><p class="quiet" id="stats"></p><progress id="progress" aria-label="학습 진행률"></progress><ol id="list"></ol></aside>
     <article class="card" aria-labelledby="title">
@@ -39,6 +48,35 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       </details>
     </article>
   </div>
+  </section>
+  <section id="mock-page" hidden>
+    <h1 id="mock-title" tabindex="-1">실전 모의고사</h1>
+    <p class="intro">정보처리 실무 필답형 · 창작 모의문제 20문항 · 150분</p>
+    <section class="card exam-overview">
+      <p>문항당 5점이며 60점이 합격 기준입니다. 정답과 해설은 제출 후 확인할 수 있습니다.</p>
+      <div class="actions">
+        <button id="exam-start" type="button" class="primary">모의고사 시작</button>
+        <strong id="exam-clock" class="exam-clock" role="timer"></strong>
+        <span id="exam-summary" role="status"></span>
+      </div>
+    </section>
+    <div id="exam-active" class="layout" hidden>
+      <aside class="card"><h2>문항 이동</h2><p id="exam-progress" class="quiet"></p><div id="exam-nav" class="exam-nav"></div></aside>
+      <article class="card">
+        <h2 id="exam-number" tabindex="-1"></h2>
+        <p id="exam-prompt" class="prompt"></p><pre id="exam-material" hidden></pre>
+        <label for="exam-answer">내 답안</label><textarea id="exam-answer" spellcheck="false"></textarea>
+        <div class="actions">
+          <button id="exam-previous" type="button">이전</button>
+          <button id="exam-next" type="button">다음</button>
+          <button id="exam-submit" class="primary next" type="button">시험 제출</button>
+        </div>
+      </article>
+    </div>
+    <section id="exam-review" class="card exam-review" hidden>
+      <h2>문항별 결과</h2><ol id="exam-results"></ol>
+    </section>
+  </section>
 </main>
 <main id="settings-page" hidden>
   <h1 id="settings-title" tabindex="-1">AI 연결 설정</h1>
@@ -73,4 +111,5 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="questions.js"></script>
 <script src="app.js"></script>
 <script src="ai.js"></script>
+<script src="mock-exam.js"></script>
 </html>

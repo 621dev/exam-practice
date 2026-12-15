@@ -97,7 +97,7 @@ byId("settings-toggle").addEventListener("click", async () => {
   page.hidden = !page.hidden;
   byId("practice-page").hidden = !page.hidden;
   byId("settings-toggle").textContent = page.hidden ? "AI 설정" : "문제 풀이";
-  if (page.hidden) return byId("title").focus();
+  if (page.hidden) return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
   byId("settings-title").focus();
   await run(byId("settings-toggle"), settingsMessage, async () => {
     updateConnections(await api("/api/settings"));
@@ -130,18 +130,20 @@ byId("routing-form").addEventListener("submit", (event) => {
 });
 
 byId("ai-generate").addEventListener("click", (event) => {
+  const topic = topicFilter.value;
   run(event.currentTarget, aiMessage, async () => {
     const { question } = await api("/api/ai", {
       task: "generate", content: { topic: byId("ai-topic").value.trim(), difficulty: byId("ai-difficulty").value }
     });
-    addGeneratedQuestion(question);
-    return `${questions.length}번에 생성한 문제를 추가했습니다. 문제 목록에서 선택하세요.`;
+    addGeneratedQuestion({ ...question, topic });
+    if (topicFilter.value === topic && !visibleQuestions().includes(state.index)) navigate(questions.length - 1);
+    return `생성한 문제를 ${topic === "전체" ? "전체" : topic} 목록에 추가했습니다.`;
   });
 });
 byId("ai-feedback").addEventListener("click", (event) => {
   const index = state.index;
   const answer = byId("answer").value.trim();
-  if (!answer) {
+  if (!visibleQuestions().includes(index) || !answer) {
     aiMessage.textContent = "피드백을 받으려면 답안을 입력하세요.";
     return;
   }

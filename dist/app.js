@@ -28,15 +28,48 @@ function normalize(value) {
 }
 
 const statusNames = { correct: "정답", retry: "오답", manual: "직접 확인", reveal: "해설 확인" };
+const topics = ["전체", "프로그래밍", "데이터베이스", "네트워크", "소프트웨어 테스트", "운영체제", "정보보안", "기타"];
+const topicFilter = byId("topic-filter");
+topicFilter.replaceChildren(...topics.map((topic) => new Option(topic, topic)));
+topicFilter.value = topics.includes(state.topic) ? state.topic : "전체";
+
+function questionTopic(item) {
+  if (topics.includes(item.topic)) return item.topic;
+  const subject = item.title.split(" · ")[0];
+  if (["C 언어", "Java", "Python"].includes(subject)) return "프로그래밍";
+  if (subject === "SQL") return "데이터베이스";
+  return topics.includes(subject) ? subject : "기타";
+}
+
+function visibleQuestions() {
+  return questions.map((_, index) => index).filter((index) => topicFilter.value === "전체" || questionTopic(questions[index]) === topicFilter.value);
+}
+
+function isCorrect(question, value) {
+  return [question.answer, ...(question.aliases || [])].some((answer) => normalize(answer) === normalize(value));
+}
 
 function render(focus = false) {
+  const visible = visibleQuestions();
+  const position = visible.indexOf(state.index);
+  const hasQuestions = position !== -1;
+  const reviewed = visible.filter((index) => state.entries[index]?.status).length;
+  byId("stats").textContent = `${reviewed} / ${visible.length}문제 확인`;
+  byId("progress").max = visible.length || 1;
+  byId("progress").value = reviewed;
+  byId("list").hidden = !hasQuestions;
+  byId("number").hidden = !hasQuestions;
+  byId("form").hidden = !hasQuestions;
+  if (!hasQuestions) {
+    byId("title").textContent = "이 주제에 등록된 문제가 없습니다.";
+    for (const id of ["prompt", "material", "concept", "result"]) byId(id).hidden = true;
+    return;
+  }
   const question = questions[state.index];
   const entry = state.entries[state.index] || {};
-  const reviewed = Object.values(state.entries).filter((item) => item.status).length;
-  byId("stats").textContent = `${reviewed} / ${questions.length}문제 확인`;
-  byId("progress").max = questions.length;
-  byId("progress").value = reviewed;
-  byId("number").textContent = `문제 ${state.index + 1} / ${questions.length}`;
+  byId("number").textContent = `문제 ${position + 1} / ${visible.length}`;
+  byId("prompt").hidden = false;
+  byId("concept").hidden = false;
   byId("title").textContent = question.title;
   byId("prompt").textContent = question.prompt;
   byId("material").textContent = question.material || "";
@@ -49,15 +82,15 @@ function render(focus = false) {
   byId("verdict").textContent = statusNames[entry.status] || "";
   byId("solution").textContent = question.answer;
   byId("explanation").textContent = question.explain;
-  byId("next").textContent = state.index === questions.length - 1 ? "마지막 문제" : "다음";
-  byId("next").disabled = state.index === questions.length - 1;
-  byId("list").replaceChildren(...questions.map((item, index) => {
+  byId("next").disabled = position === visible.length - 1;
+  byId("next").textContent = byId("next").disabled ? "마지막 문제" : "다음";
+  byId("list").replaceChildren(...visible.map((index, positionInList) => {
     const row = document.createElement("li");
     const button = document.createElement("button");
     const title = document.createElement("span");
     const status = document.createElement("span");
     button.className = "jump";
-    title.textContent = `${index + 1}. ${item.title.split(" · ")[0]}`;
+    title.textContent = `${positionInList + 1}. ${questions[index].title}`;
     status.textContent = statusNames[state.entries[index]?.status] || "";
     if (index === state.index) button.setAttribute("aria-current", "step");
     button.append(title, status);
@@ -83,6 +116,16 @@ function addGeneratedQuestion(question) {
   render();
 }
 
+topicFilter.addEventListener("change", () => {
+  state.topic = topicFilter.value;
+  const visible = visibleQuestions();
+  state.index = visible[0] ?? state.index;
+  byId("ai-message").textContent = "";
+  if (state.topic !== "전체") byId("ai-topic").value = state.topic;
+  save();
+  render(true);
+});
+
 function setStatus(status) {
   state.entries[state.index] = { answer: byId("answer").value, status };
   save();
@@ -104,11 +147,13 @@ byId("form").addEventListener("submit", (event) => {
     input.reportValidity();
     return;
   }
-  const accepted = [question.answer, ...(question.aliases || [])].map(normalize);
-  setStatus(question.manual ? "manual" : accepted.includes(normalize(input.value)) ? "correct" : "retry");
+  setStatus(question.manual ? "manual" : isCorrect(question, input.value) ? "correct" : "retry");
 });
 byId("reveal").addEventListener("click", () => {
   if (!state.entries[state.index]?.status) setStatus("reveal");
 });
-byId("next").addEventListener("click", () => navigate(state.index + 1));
+byId("next").addEventListener("click", () => {
+  const visible = visibleQuestions();
+  navigate(visible[visible.indexOf(state.index) + 1]);
+});
 render();
