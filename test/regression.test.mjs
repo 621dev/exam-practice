@@ -25,9 +25,9 @@ class Control {
 }
 
 // Load the same classic scripts in page order using isolated, in-memory storage.
-function boot() {
+function boot(initial = []) {
   const controls = new Map();
-  const storage = new Map();
+  const storage = new Map(initial);
   const context = createContext({
     assert, Option: Control, confirm: () => true, setInterval() {}, setTimeout,
     location: { protocol: "file:", reload() {} },
@@ -220,4 +220,71 @@ test("calendar handles leap days, month navigation and streaks across months", (
     renderCalendar(0, new Date(2024, 2, 2));
     assert.match(byId("month-guide").textContent, /현재 0일/);
   `);
+});
+
+test("topic clock resumes after reload and excludes hidden time and grading", () => {
+  const run = boot();
+  const saved = run(`
+    let now = practiceClock.started + 4000;
+    Date.now = () => now;
+    stopClock();
+    now += 60000;
+    resumeClock();
+    now += 3000;
+    setStatus("retry");
+    assert.equal(state.entries[0].elapsed, 7000);
+    assert.equal(practiceClock, null);
+    localStorage.getItem(storageKey);
+  `);
+  boot([["exam-practice-v1", saved]])(`
+    assert.equal(byId("topic-time").textContent, "풀이 시간 0분 7초");
+    assert.equal(learningRows(null)[0].elapsed, 7000);
+  `);
+});
+
+test("study clock records work before grading", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    await byId("study-next").click();
+    const now = practiceClock.started + 42000;
+    Date.now = () => now;
+    study.current.input = study.current.answer;
+    await gradeStudy(false);
+    assert.equal(study.history[0].elapsed, 42000);
+  })()`);
+});
+
+test("plan uses recent exam losses, partial credit, due dates and timed samples only", () => {
+  boot()(`
+    state.examDate = dayKey(Date.now(), 3);
+    state.goal = 10;
+    state.daily = { [dayKey()]: 5 };
+    const rows = Array.from({length: 7}, (_, i) => ({topic:"SQL", grade:"오답", elapsed:i ? undefined : 9000, input:"private-answer", note:"private-note"}));
+    const round = {paper:[{topic:"C", answer:"1"}], answers:[""], times:[33000]};
+    const plan = planSummary(rows, [round]);
+    assert.equal(plan.weak, "C");
+    assert.equal(plan.review, 4);
+    assert.equal(plan.remaining, 5);
+    assert.equal(plan.topics[0].timed, 1);
+    assert.equal(roundRows(round)[0].elapsed, 33000);
+    assert.doesNotMatch(JSON.stringify(plan), /private/);
+    state.daily[dayKey()] = 12;
+    assert.equal(planSummary(rows, []).remaining, 0);
+    assert.equal(topicStats([{topic:"C",grade:"부분 정답"},{topic:"SQL",grade:"오답"}])[0].topic, "SQL");
+    assert.match(mistakeFocus({input:"1 2",answer:"1:2"}), /표기/);
+  `);
+});
+
+test("diagnosis uses feedback route and excludes notes", async () => {
+  await boot()(`(async () => {
+    let sent;
+    api = async (path, data) => {sent = data; return {text:"AI 설명"};};
+    const box = element("div", "");
+    addDiagnosis(box, {input:"3",answer:"5",note:"private",topic:"C",grade:"오답"});
+    await box.children[1].onclick();
+    assert.equal(sent.task, "diagnose");
+    assert.equal(sent.content.input, "3");
+    assert.doesNotMatch(JSON.stringify(sent), /private/);
+    assert.equal(box.children[2].textContent, "AI 설명");
+  })()`);
 });

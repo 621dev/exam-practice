@@ -59,7 +59,7 @@ function learningRows(session) {
   for (const [index, entry] of Object.entries(state.entries)) {
     const item = questions[index];
     if (!item || !["correct", "partial", "retry"].includes(entry.status)) continue;
-    rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", input: entry.answer, grade: statusNames[entry.status], recorded: entry.recorded });
+    rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", elapsed: entry.elapsed, input: entry.answer, grade: statusNames[entry.status], recorded: entry.recorded });
   }
   for (const round of allRounds()) rows.push(...roundRows(round));
   const existing = new Set(rows.filter((row) => row.source === "맞춤").map((row) => row.number));
@@ -116,6 +116,7 @@ function renderMistakes() {
     const details = document.createElement("details");
     details.append(element("summary", [row.source + " " + row.number + "번", row.topic, row.grade, row.title].join(" · ")));
     addReviewSchedule(details, row);
+    addDiagnosis(details, row);
     if (row.prompt && row.prompt !== row.title) details.append(element("p", row.prompt));
     if (row.material) details.append(materialBlock(row.material));
     details.append(annotationTools(row, row.source + " " + row.number + "번"));
@@ -128,7 +129,7 @@ function renderMistakes() {
     message.setAttribute("role", "status");
     retry.onclick = () => run(retry, message, async () => {
       const question = await generateChecked("generate", {
-        topic: row.topic, difficulty: row.level || "보통", variant: variantSource(row)
+        topic: row.topic, difficulty: row.level || "보통", variant: { ...variantSource(row), focus: mistakeFocus(row) }
       });
       const topic = topics.includes(row.topic) ? row.topic : questionTopic(row);
       addGeneratedQuestion({ ...question, topic, originLabel: row.source + " " + row.number + "번" });

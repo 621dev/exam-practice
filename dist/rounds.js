@@ -149,7 +149,7 @@ function roundRows(round) {
     const topic = item.topic || ["C","Java","Python","C","Python","Java","SQL","SQL","SQL"][index] || "이론";
     const points = round.scores?.[index] ?? automaticScore(item, input);
     const grade = points === 5 ? "정답" : points > 0 ? "부분 정답" : "오답";
-    return { ...item, input, points, grade, topic, title: item.title || item.prompt, number: index + 1,
+    return { ...item, elapsed: round.times?.[index], input, points, grade, topic, title: item.title || item.prompt, number: index + 1,
       source: "모의고사 " + (round.round || 1) + "회", recorded: round.finished || round.deadline };
   });
 }
@@ -250,6 +250,7 @@ function addReviewSchedule(details, row) {
 
 function renderGoals(rows) {
   renderWeek();
+  renderCoach(rows);
   byId("test-date").value = state.examDate || "";
   byId("daily-goal").value = state.goal || 10;
   const days = (Date.parse(state.examDate) - Date.parse(dayKey())) / 86400000;

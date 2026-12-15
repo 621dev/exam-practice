@@ -143,3 +143,9 @@ pre { font-size: var(--code-size); line-height: 1.7; background: #12252e; color:
 #month-grid .active-day { background: var(--soft); color: var(--green); }
 #month-grid .reached { background: #096553; color: white; }
 #month-grid [aria-current] { outline: 2px solid #db9023; outline-offset: -2px; }
+
+.coach { margin-bottom: 18px; }
+.coach-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: 10px; margin: 16px 0; }
+.coach-stats > div { background: var(--canvas); padding: 12px; border-radius: 10px; overflow-wrap: anywhere; }
+.coach-stats small { color: var(--subtle); }
+.coach .ai-text:empty { display: none; }

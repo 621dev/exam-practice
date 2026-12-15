@@ -119,6 +119,7 @@ async function showStudy() {
 
 function renderStudy() {
   const current = study.current;
+  if (state.mode === "study") watchQuestion("study", !!current && !busy);
   const graded = Boolean(current?.grade);
   const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
   const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[rules.fixed[topic] ?? level]);
@@ -223,6 +224,7 @@ async function gradeStudy(skip) {
   const input = current.input || "";
   const skipped = skip || /^(모르겠다|넘어가자|모르겠어요|모름)$/.test(input.trim());
   if (!skipped && !input.trim()) throw new Error("답안을 입력하거나 모르겠다를 선택하세요.");
+  stopClock();
   const matched = current.exact ? input === current.answer : isCorrect(current, input);
   const format = current.exact && !matched && sameOutputValues(input, current.answer);
   let grade = matched ? "정답" : format ? "부분 정답" : "오답";

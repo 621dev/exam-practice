@@ -65,6 +65,7 @@ function render(focus = false, editing = false) {
   const visible = visibleQuestions();
   const position = visible.indexOf(state.index);
   const hasQuestions = position !== -1;
+  if (state.mode === "topic") watchQuestion("topic", hasQuestions);
   const reviewed = visible.filter((index) => state.entries[index]?.status).length;
   byId("stats").textContent = `${reviewed} / ${visible.length}문제 확인`;
   byId("progress").max = visible.length || 1;
@@ -142,10 +143,11 @@ topicFilter.addEventListener("change", () => {
 });
 
 function setStatus(status) {
+  stopClock();
   const entry = state.entries[state.index];
   const counted = entry?.counted ?? Boolean(entry?.status && entry.status !== "reveal");
   if (status !== "reveal" && !counted) markDaily(1);
-  state.entries[state.index] = { answer: byId("answer").value, status, recorded: Date.now(), counted: counted || status !== "reveal" };
+  state.entries[state.index] = { elapsed: entry?.elapsed, answer: byId("answer").value, status, recorded: Date.now(), counted: counted || status !== "reveal" };
   save();
   render();
 }
@@ -154,7 +156,7 @@ byId("answer").addEventListener("input", (event) => {
   event.target.setCustomValidity("");
   const entry = state.entries[state.index] || {};
   state.entries[state.index] = {
-    answer: event.target.value,
+    elapsed: entry.elapsed, answer: event.target.value,
     counted: entry.counted ?? Boolean(entry.status && entry.status !== "reveal")
   };
   if (entry.status) render(false, true);
@@ -184,4 +186,4 @@ byId("next").addEventListener("click", () => {
   navigate(visible[visible.indexOf(state.index) + 1]);
 });
 setupAppearance();
-render();
+// rounds.js restores the active page once all scripts have loaded.

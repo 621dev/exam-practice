@@ -4,6 +4,7 @@ const libraryModes = ["dashboard", "review", "bank", "saved", "concepts"];
 const practiceModes = ["topic", "study", "mock", ...libraryModes];
 
 function selectPage(name) {
+  stopClock();
   for (const mode of practiceModes) {
     byId(mode + "-page").hidden = mode !== name;
     byId(mode + "-mode").setAttribute("aria-pressed", mode === name);

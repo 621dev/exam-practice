@@ -71,6 +71,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   <section id="dashboard-page" hidden>
     <h1 tabindex="-1">학습 대시보드</h1>
     <div class="metrics" id="metrics"></div>
+    <section class="card coach"><h2>오늘의 학습 계획</h2><div id="coach-plan"></div></section>
     <div class="overview-grid">
     <section class="card daily-card">
       <h2 id="daily-progress">오늘의 학습</h2>
@@ -122,7 +123,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       <button id="study-next" class="primary" type="button">시작하기</button>
       <div id="study-body" hidden>
         <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
-        <div id="study-tools"></div>
+        <span class="quiet" id="study-time"></span><div id="study-tools"></div>
         <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
         <p id="study-help" class="ai-text"></p>
         <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
@@ -148,7 +149,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <article class="card" aria-labelledby="title">
       <p class="meta" id="number"></p><h2 id="title" tabindex="-1"></h2>
       <p class="prompt" id="prompt"></p><pre id="material" hidden></pre>
-      <div id="topic-tools"></div>
+      <span class="quiet" id="topic-time"></span><div id="topic-tools"></div>
       <details id="concept"><summary>개념 보기</summary><p id="hint"></p></details>
       <form id="form">
         <label for="answer">내 답안</label><textarea id="answer" placeholder="답안을 입력하세요" spellcheck="false"></textarea>
@@ -281,6 +282,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="storage.js"></script>
 <script src="questions.js"></script>
 <script src="workspace.js"></script>
+<script src="coach.js"></script>
 <script src="app.js"></script>
 <script src="ai.js"></script>
 <script src="mock-exam.js"></script>

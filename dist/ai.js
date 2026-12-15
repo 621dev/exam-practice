@@ -95,12 +95,14 @@ function updateConnections(data) {
 
 byId("settings-toggle").addEventListener("click", async () => {
   const page = byId("settings-page");
+  stopClock();
   page.hidden = !page.hidden;
   byId("practice-page").hidden = !page.hidden;
   byId("settings-toggle").textContent = page.hidden ? "설정" : "문제 풀이";
   byId("difficulty-interval").value = difficultyInterval;
   byId("difficulty-status").textContent = "";
   if (page.hidden) {
+    resumeClock();
     if (libraryModes.includes(state.mode)) return byId(state.mode + "-page").querySelector("h1").focus();
     if (!byId("study-page").hidden) return byId("study-title").focus();
     return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
