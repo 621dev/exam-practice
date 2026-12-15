@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정보처리기사 실기 연습</title>
+<style>
+:root{color-scheme:light;font:100%/1.65 "Malgun Gothic",system-ui,sans-serif;color:#182a26;background:#edf2ee;--green:#12634f;--line:#d5e1d9}
+*{box-sizing:border-box}body{margin:0}header{background:#122e26;color:#fff}header div{max-width:1120px;margin:auto;padding:19px 28px;font-size:.95rem;font-weight:700;letter-spacing:.03em}main{max-width:1120px;margin:auto;padding:44px 28px 60px}h1,h2,p{margin:0}h1{font-size:clamp(1.8rem,5vw,3rem);letter-spacing:-.07em;line-height:1.2}.intro{margin:12px 0 28px;color:#486259}.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 8px 24px #122e2609}article{padding:clamp(20px,4vw,36px)!important}aside h2{font-size:1.1rem}progress{width:100%;height:10px;accent-color:var(--green)}ol{padding:0;list-style:none;margin:18px 0 0}li{margin:3px 0}button,textarea{font:inherit}button{cursor:pointer;border-radius:9px;border:1px solid var(--line);background:white;color:inherit;padding:9px 14px;font-weight:700}button:hover{background:#e9f3ed}button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #388976;outline-offset:2px}.jump{width:100%;text-align:left;display:flex;justify-content:space-between;border-color:transparent;font-size:.87rem;gap:9px;padding:7px}.jump[aria-current]{background:#dff1e8;color:#084b3b}.jump span:last-child{white-space:nowrap}.meta{color:var(--green);font-weight:700;font-size:.9rem}article h2{font-size:clamp(1.3rem,3vw,1.8rem);letter-spacing:-.04em;margin:4px 0 14px}.prompt{white-space:pre-line}pre{padding:17px;border-radius:12px;background:#162d27;color:#e2f5eb;overflow:auto;font: .9rem/1.65 Consolas,monospace;tab-size:4;margin:16px 0}label{display:block;font-weight:700;margin:20px 0 7px}textarea{width:100%;resize:vertical;min-height:110px;border:1px solid #9db4aa;border-radius:10px;padding:12px;color:inherit;background:#fcfefd}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.primary{background:var(--green);border-color:var(--green);color:white}.primary:hover{background:#094937}.next{margin-left:auto}details,.result{margin-top:18px;background:#eef6f0;border-radius:12px;padding:13px 16px}summary{cursor:pointer;font-weight:700}details p,.result p{margin-top:8px}.result pre{background:#fff;color:#182a26;white-space:pre-wrap}.quiet{color:#486259;font-size:.88rem}.quiet strong{color:#182a26}[hidden]{display:none!important}@media(max-width:700px){main{padding:26px 14px}.layout{grid-template-columns:1fr}aside{order:2}header div{padding:13px 14px}}
+</style>
+<header><div>정보처리기사 실기</div></header>
+<main>
+  <h1>실기 문제 연습</h1>
+  <p class="intro">한 문제씩 풀고, 해설을 확인한 뒤 다음 문제로 넘어가세요.</p>
+  <div class="layout">
+    <aside class="card"><h2>문제 목록</h2><p class="quiet" id="stats"></p><progress id="progress" aria-label="학습 진행률"></progress><ol id="list"></ol></aside>
+    <article class="card" aria-labelledby="title">
+      <p class="meta" id="number"></p><h2 id="title" tabindex="-1"></h2>
+      <p class="prompt" id="prompt"></p><pre id="material" hidden></pre>
+      <details id="concept"><summary>개념 보기</summary><p id="hint"></p></details>
+      <form id="form">
+        <label for="answer">내 답안</label><textarea id="answer" placeholder="답안을 입력하세요" spellcheck="false"></textarea>
+        <div class="actions"><button class="primary" type="submit">채점하기</button><button id="reveal" type="button">해설 보기</button><button class="next" id="next" type="button">다음</button></div>
+      </form>
+      <section id="result" class="result" aria-live="polite" hidden><strong id="verdict"></strong><pre id="solution"></pre><p id="explanation"></p></section>
+    </article>
+  </div>
+</main>
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</html>
