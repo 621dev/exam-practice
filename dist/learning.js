@@ -25,6 +25,7 @@ function element(tag, text) {
 }
 
 function loadRuleFields() {
+  byId("preload-study").checked = Boolean(rules.preload);
   byId("rule-fields").replaceChildren(...Object.entries(ruleSpecs).map(([key, [label, , min, max, step]]) => {
     const wrapper = element("label", label);
     const input = document.createElement("input");
@@ -44,7 +45,7 @@ function loadRuleFields() {
 }
 
 function readRuleFields() {
-  const next = { fixed: {} };
+  const next = { fixed: {}, preload: byId("preload-study").checked };
   for (const key of Object.keys(ruleSpecs)) next[key] = byId("rule-" + key).valueAsNumber;
   for (const topic of subjects) {
     const value = byId("fixed-" + topic).value;
@@ -120,6 +121,21 @@ function renderMistakes() {
       "정답  " + (row.answer || "기록 없음"), row.reason, row.explain]) {
       if (text) details.append(element("p", text));
     }
+    const retry = element("button", "AI 변형 문제 풀기");
+    const message = element("p", "");
+    message.setAttribute("role", "status");
+    retry.onclick = () => run(retry, message, async () => {
+      const question = await generateChecked("generate", {
+        topic: row.topic, difficulty: row.level || "보통", variant: variantSource(row)
+      });
+      const topic = topics.includes(row.topic) ? row.topic : questionTopic(row);
+      addGeneratedQuestion({ ...question, topic, originLabel: row.source + " " + row.number + "번" });
+      topicFilter.value = state.topic = "전체";
+      showMode(false);
+      navigate(questions.length - 1);
+      return "주제별 연습에 변형 문제를 추가했습니다.";
+    });
+    details.append(retry, message);
     return details;
   }));
 }

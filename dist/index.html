@@ -55,6 +55,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <p class="intro" id="study-stats"></p>
     <div class="card">
       <p id="study-message" role="status"></p>
+      <p id="study-ready" class="quiet" role="status"></p>
       <button id="study-next" class="primary" type="button">시작하기</button>
       <div id="study-body" hidden>
         <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
@@ -139,6 +140,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <input id="difficulty-interval" type="number" min="1" step="1" required style="max-width:160px" aria-describedby="difficulty-help">
     <p class="quiet" id="difficulty-help">기본값은 5문제입니다. 주기를 변경하면 다음 채점부터 새로 셉니다. 채점 제외 문항은 건너뜁니다.</p>
     <div class="metrics" id="rule-fields"></div>
+    <label class="check"><input type="checkbox" id="preload-study">채점 후 다음 문제 1개 미리 준비</label>
+    <p class="quiet">AI 문제는 생성과 검증에 각각 사용량이 발생합니다. 중복되거나 검증에 실패한 문제는 한 번 더 생성합니다.</p>
     <h3>분야별 난이도 고정</h3><div id="level-fields" class="metrics"></div>
     <div class="actions"><button class="primary" type="submit">학습 설정 저장</button><span id="difficulty-status" role="status"></span></div>
   </form>
@@ -162,6 +165,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
       <ul id="connections"></ul>
       <form id="routing-form">
         <label for="generate-route">문제 생성에 사용할 연결</label><select id="generate-route"></select>
+        <label for="verify-route">문제 검증에 사용할 연결</label><select id="verify-route"></select>
         <label for="feedback-route">답안 피드백에 사용할 연결</label><select id="feedback-route"></select>
         <div class="actions"><button class="primary" type="submit">용도 설정 저장</button></div>
       </form>
@@ -187,5 +191,6 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="ai.js"></script>
 <script src="mock-exam.js"></script>
 <script src="learning.js"></script>
+<script src="generation.js"></script>
 <script src="study.js"></script>
 </html>

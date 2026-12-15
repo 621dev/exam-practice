@@ -67,7 +67,8 @@ function render(focus = false) {
   }
   const question = questions[state.index];
   const entry = state.entries[state.index] || {};
-  byId("number").textContent = `문제 ${position + 1} / ${visible.length}`;
+  byId("number").textContent = `문제 ${position + 1} / ${visible.length}` +
+    (question.verified ? " · AI 검증 완료" : "") + (question.originLabel ? " · " + question.originLabel + " 변형" : "");
   byId("prompt").hidden = false;
   byId("concept").hidden = false;
   byId("title").textContent = question.title;

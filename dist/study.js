@@ -80,6 +80,7 @@ byId("difficulty-form").addEventListener("submit", (event) => {
     }
     localStorage.setItem(intervalKey, JSON.stringify({ interval, start, rules: nextRules }));
     rules = nextRules;
+    clearPrepared();
     difficultyInterval = interval;
     intervalStart = start;
     status.textContent = `${interval}문제마다 난이도를 조정합니다.`;
@@ -136,7 +137,7 @@ function renderStudy() {
   field("next").hidden = Boolean(current);
   field("body").hidden = !current;
   if (!current) return;
-  field("number").textContent = `문제 ${current.number} · ${current.topic} · ${current.level}`;
+  field("number").textContent = `문제 ${current.number} · ${current.topic} · ${current.level}` + (current.verified ? " · AI 검증 완료" : "");
   field("prompt").textContent = current.prompt;
   field("material").hidden = !current.material;
   field("material").textContent = current.material || "";
@@ -151,7 +152,7 @@ function renderStudy() {
   if (!graded) return;
   field("grade-label").textContent = current.grade + (current.skipped ? " (미작성)" : "") + (current.help && !current.excluded ? " · 개념 설명 후" : "");
   field("solution").textContent = current.answer;
-  field("reason").textContent = [current.reason, current.explain].filter(Boolean).join("\n");
+  field("reason").textContent = [current.originLabel && current.originLabel + " 변형 복습", current.reason, current.explain].filter(Boolean).join("\n");
   const table = field("trace");
   table.replaceChildren();
   if (current.trace?.length) {
@@ -163,21 +164,30 @@ function renderStudy() {
   }
 }
 
-async function nextStudy() {
+async function buildStudyQuestion() {
   const index = study.history.length;
   const theory = Math.round((index + 1) * rules.theory / 100) > Math.round(index * rules.theory / 100);
   const practical = study.history.filter((item) => item.topic !== "이론").length;
   const topic = rules.theory === 40 ? rotation[index % rotation.length] : theory ? "이론" : subjects[practical % 4];
   const level = stages[rules.fixed[topic] ?? study.levels[topic]];
-  const recent = study.history.filter((item) => item.topic === topic).slice(-rules.window);
-  const weak = recent.filter((item) => item.grade !== "정답").map((item) => item.title);
-  const retry = Math.random() * 100 < rules.retry;
-  const focus = retry ? [...weak, ...imported.filter((item) => item.topic === topic && item.grade !== "정답").map((item) => item.title)].slice(-5) : [];
+  const missed = learningRows(study).filter((item) => item.topic === topic && item.grade !== "정답");
+  const variant = Math.random() * 100 < rules.retry ? missed[Math.floor(Math.random() * missed.length)] : null;
   const starter = topic === rotation[index] && level === ["하", "하", "중", "하", "하"][index] ? starters[index] : null;
-  const question = starter || (await api("/api/ai", {
-    task: "study", content: { topic, difficulty: level, weak: [study.weak[topic], ...focus], recent: recent.map((item) => item.prompt) }
-  })).question;
-  study.current = { ...question, topic, level, number: study.start + index };
+  const question = starter || await generateChecked("study", {
+    topic, difficulty: level, weak: study.weak[topic], variant: variant && variantSource(variant)
+  });
+  const originLabel = !starter && variant ? variant.source + " " + variant.number + "번" : "";
+  return { ...question, topic, level, originLabel, number: study.start + index };
+}
+
+async function nextStudy() {
+  const slot = prepareStudy();
+  const { question, error } = await slot.result;
+  if (error) throw error;
+  if (prepared !== slot || slot.index !== study.history.length) throw new Error("설정이 변경되었습니다. 다시 시도하세요.");
+  clearPrepared();
+  if (question.verified && isDuplicate(question)) throw new Error("이미 추가된 문제입니다. 다시 시도하세요.");
+  study.current = question;
   field("question").value = "";
   saveStudy();
 }
@@ -260,6 +270,7 @@ async function gradeStudy(skip) {
     if (records.length % rules.notes === 0) organizeStudy();
   }
   saveStudy();
+  if (rules.preload) prepareStudy();
 }
 
 function studyAction(id, action) {

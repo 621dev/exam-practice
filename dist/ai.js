@@ -12,7 +12,8 @@ async function api(path, payload) {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!response.ok) throw Object.assign(new Error(data.error), { invalidQuestion: data.invalidQuestion });
+  if (path === "/api/settings" && payload) clearPrepared();
   return data;
 }
 
@@ -85,10 +86,10 @@ function updateConnections(data) {
     }
     list.append(item);
   }
-  for (const task of ["generate", "feedback"]) {
+  for (const task of ["generate", "feedback", "verify"]) {
     const select = byId(`${task}-route`);
-    select.replaceChildren(new Option("사용 안 함", ""), ...data.profiles.map((profile) => new Option(profile.name, profile.id)));
-    select.value = data[task];
+    select.replaceChildren(new Option(task === "verify" ? "문제 생성 연결로 검증" : "사용 안 함", ""), ...data.profiles.map((profile) => new Option(profile.name, profile.id)));
+    select.value = data[task] || "";
   }
 }
 
@@ -130,7 +131,8 @@ byId("routing-form").addEventListener("submit", (event) => {
   event.preventDefault();
   run(event.submitter, settingsMessage, async () => {
     updateConnections(await api("/api/settings", {
-      action: "routing", generate: byId("generate-route").value, feedback: byId("feedback-route").value
+      action: "routing", generate: byId("generate-route").value, feedback: byId("feedback-route").value,
+      verify: byId("verify-route").value
     }));
     return "용도 설정을 저장했습니다.";
   });
@@ -139,8 +141,8 @@ byId("routing-form").addEventListener("submit", (event) => {
 byId("ai-generate").addEventListener("click", (event) => {
   const topic = topicFilter.value;
   run(event.currentTarget, aiMessage, async () => {
-    const { question } = await api("/api/ai", {
-      task: "generate", content: { topic: byId("ai-topic").value.trim(), difficulty: byId("ai-difficulty").value }
+    const question = await generateChecked("generate", {
+      topic: byId("ai-topic").value.trim() || topic, difficulty: byId("ai-difficulty").value
     });
     addGeneratedQuestion({ ...question, topic });
     if (topicFilter.value === topic && !visibleQuestions().includes(state.index)) navigate(questions.length - 1);
