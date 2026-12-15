@@ -288,3 +288,32 @@ test("diagnosis uses feedback route and excludes notes", async () => {
     assert.equal(box.children[2].textContent, "AI 설명");
   })()`);
 });
+
+test("Codex account response only exposes email and plan", async () => {
+  const { accountSummary } = await import("../codex-connection.mjs");
+  assert.deepEqual(accountSummary({type:"chatgpt", email:"student@example.org", planType:"plus", id:"private", token:"private"}),
+    {status:"chatgpt", email:"student@example.org", plan:"plus"});
+  assert.deepEqual(accountSummary(null), {status:"signedOut"});
+  assert.deepEqual(accountSummary({type:"apiKey"}), {status:"other"});
+  assert.equal(accountSummary({type:"chatgpt", planType:"unknown"}).plan, "");
+});
+
+test("subscription panel shows the current account and clears stale data", async () => {
+  await boot()(`(async () => {
+    byId("codex-account").hidden = true;
+    api = async path => {
+      assert.equal(path, "/api/codex-account");
+      return {status:"chatgpt",email:"student@example.org",plan:"plus"};
+    };
+    updateConnections({profiles:[{kind:"codex",name:"Study",id:"1"}]});
+    await Promise.resolve();
+    assert.equal(byId("codex-account").hidden, false);
+    assert.match(byId("account-info").textContent, /student@example.org.*Plus/);
+    api = async () => ({status:"signedOut"});
+    await byId("account-refresh").onclick();
+    assert.match(byId("account-info").textContent, /로그인되지/);
+    updateConnections({profiles:[]});
+    assert.equal(byId("codex-account").hidden, true);
+    assert.equal(byId("account-info").textContent, "");
+  })()`);
+});

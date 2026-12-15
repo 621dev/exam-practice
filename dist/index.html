@@ -250,6 +250,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   <h2>AI 연결 설정</h2>
   <p class="intro">API 또는 ChatGPT 구독 연결을 등록하고 용도별로 선택하세요.</p>
   <p id="settings-message" class="message" role="status"></p>
+  <section class="card" id="codex-account" hidden>
+    <h3>ChatGPT 구독 계정</h3>
+    <p id="account-info" role="status" style="overflow-wrap:anywhere"></p>
+    <p class="quiet">모든 구독 연결은 현재 Codex CLI에 로그인한 계정을 사용합니다. 계정을 변경했다면 새로고침하세요.</p>
+    <button type="button" id="account-refresh">계정 새로고침</button>
+  </section>
   <div class="settings-grid">
     <section class="card">
       <h2>연결 목록</h2>

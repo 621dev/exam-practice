@@ -43,16 +43,59 @@ function edit(profile) {
   showConnectionFields();
 }
 
+let hasSubscription = false;
+let accountRequest = 0;
+
+function accountLabel(account) {
+  if (account.status === "signedOut") return "로그인되지 않았습니다. codex login으로 ChatGPT에 로그인하세요.";
+  if (account.status === "other") return "현재 CLI는 ChatGPT 구독 계정으로 로그인되어 있지 않습니다.";
+  if (account.status !== "chatgpt") return "계정 정보를 조회하지 못했습니다. Codex CLI 설치 및 버전을 확인하세요.";
+  const plan = account.plan?.replaceAll("_", " ").replace(/\b[a-z]/g, letter => letter.toUpperCase());
+  return `계정 이메일  ${account.email || "확인 불가"}  ·  구독 종류  ${plan || "확인 불가"}`;
+}
+
+async function refreshAccount() {
+  const request = ++accountRequest;
+  const info = byId("account-info");
+  const button = byId("account-refresh");
+  button.disabled = true;
+  info.textContent = "계정 확인 중…";
+  try {
+    const account = await api("/api/codex-account", {});
+    if (request === accountRequest) info.textContent = accountLabel(account);
+  } catch {
+    if (request === accountRequest) info.textContent = serverAvailable ? "서버를 다시 시작한 뒤 계정을 새로고침하세요." : localOnly;
+  } finally {
+    if (request === accountRequest) button.disabled = false;
+  }
+}
+
+function showAccount(force = false) {
+  const panel = byId("codex-account");
+  const visible = hasSubscription || byId("connection-kind").value === "codex";
+  if (visible && (force || panel.hidden)) refreshAccount();
+  panel.hidden = !visible;
+  if (!visible) {
+    accountRequest++;
+    byId("account-info").textContent = "";
+  }
+}
+
+byId("account-refresh").onclick = refreshAccount;
+
 function showConnectionFields() {
   const codex = byId("connection-kind").value === "codex";
   byId("api-fields").hidden = codex;
   byId("api-fields").disabled = codex;
   byId("codex-help").hidden = !codex;
+  showAccount();
 }
 
 byId("connection-kind").addEventListener("change", showConnectionFields);
 
 function updateConnections(data) {
+  hasSubscription = data.profiles.some(profile => profile.kind === "codex");
+  showAccount(true);
   const list = byId("connections");
   list.replaceChildren();
   if (!data.profiles.length) list.textContent = "저장된 연결이 없습니다.";

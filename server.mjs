@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { askCodex } from "./codex-connection.mjs";
+import { askCodex, readCodexAccount } from "./codex-connection.mjs";
 import { secureSettings, apiKey } from "./vault.mjs";
 import { openLearningStore } from "./store.mjs";
 
@@ -209,10 +209,11 @@ const server = createServer(async (request, response) => {
       return json(response, JSON.parse(seed));
     }
     if (request.method === "GET" && path === "/api/settings") return json(response, publicSettings());
-    if (request.method === "POST" && ["/api/settings", "/api/ai", "/api/backup", "/api/learning"].includes(path)) {
+    if (request.method === "POST" && ["/api/settings", "/api/ai", "/api/backup", "/api/learning", "/api/codex-account"].includes(path)) {
       if (request.headers.origin !== origin || request.headers["content-type"]?.split(";")[0] !== "application/json") {
         return json(response, { error: "허용되지 않은 요청입니다." }, 403);
       }
+      if (path === "/api/codex-account") return json(response, await readCodexAccount());
       if (path === "/api/learning") {
         const input = await body(request, 64000000);
         if (input.action === "backups") return json(response, learning.backups());

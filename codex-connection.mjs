@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
+import { createInterface } from "node:readline";
 
 const execArgs = [
   "-a", "never", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
@@ -21,8 +22,45 @@ function runCodex(args, input, timeout) {
       resolve((args[0] === "login" ? `${stdout}\n${stderr}` : stdout).trim());
     });
     child.stdin.on("error", () => {});
-    child.stdin.end(input);
+    if (typeof input === "function") input(child);
+    else child.stdin.end(input);
   });
+}
+
+export function accountSummary(account) {
+  if (!account) return { status: "signedOut" };
+  if (account.type !== "chatgpt") return { status: "other" };
+  const email = typeof account.email === "string" ? account.email.trim() : "";
+  const plan = typeof account.planType === "string" ? account.planType.trim() : "";
+  return { status: "chatgpt", email, plan: /^unknown$/i.test(plan) ? "" : plan };
+}
+
+export async function readCodexAccount() {
+  let summary = { status: "unavailable" };
+  try {
+    await runCodex(["app-server"], (child) => {
+      const send = message => child.stdin.write(JSON.stringify(message) + "\n");
+      const lines = createInterface({ input: child.stdout });
+      lines.on("line", line => {
+        let message;
+        try { message = JSON.parse(line); } catch { return; }
+        if (message.id === 1 && message.result) {
+          send({ method: "initialized", params: {} });
+          send({ id: 2, method: "account/read", params: { refreshToken: false } });
+        } else if (message.id === 1 || message.id === 2) {
+          if (message.result && Object.hasOwn(message.result, "account")) {
+            summary = accountSummary(message.result.account);
+          }
+          lines.close();
+          child.stdin.end();
+        }
+      });
+      send({ id: 1, method: "initialize", params: { clientInfo: { name: "exam_practice", version: "1.0.0" } } });
+    }, 10000);
+  } catch {
+    // Never return CLI diagnostics or raw account data to the browser.
+  }
+  return summary;
 }
 
 export async function askCodex(instruction, data, test) {
