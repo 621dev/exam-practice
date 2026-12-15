@@ -392,3 +392,27 @@ test("only full answers score and an invalid AI verdict cannot award points", as
     assert.deepEqual(study.counts,[0,1]);
   })()`);
 });
+
+test("study explanations unwrap old and new grading envelopes without changing scores", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    const reason = "물리 → 데이터 링크 → 네트워크 → 전송";
+    const raw = JSON.stringify({grade:"오답", reason});
+    study.current = {topic:"이론", title:"OSI", prompt:"순서", answer:"ㄴ ㄹ ㄷ ㄱ", grade:"오답", detail:raw};
+    renderStudy();
+    assert.equal(field("detail").textContent, reason);
+    const fence = String.fromCharCode(96).repeat(3);
+    let task;
+    api = async (path, payload) => {
+      task = payload.task;
+      return { text: fence + "json\\n" + raw + "\\n" + fence };
+    };
+    await field("feedback").click();
+    assert.equal(task, "explain");
+    assert.equal(stored(studyKey).current.detail, reason);
+    assert.equal(study.current.grade, "오답");
+    assert.equal(study.history.length, 0);
+    assert.equal(explanationText('{"example":42}'), '{"example":42}');
+    assert.equal(explanationText("일반 해설"), "일반 해설");
+  })()`);
+});

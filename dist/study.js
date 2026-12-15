@@ -117,6 +117,21 @@ async function showStudy() {
   }
 }
 
+// Older tutor responses sometimes wrapped explanations in the grading envelope.
+function explanationText(text) {
+  if (typeof text !== "string") return "";
+  const raw = text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
+  if (!raw.startsWith("{")) return text;
+  try {
+    const result = JSON.parse(raw);
+    if (typeof result.reason === "string" && result.reason.trim() &&
+        ("grade" in result || Object.keys(result).length === 1)) return result.reason.trim();
+  } catch {
+    // Keep prose and code examples intact.
+  }
+  return text;
+}
+
 function renderStudy() {
   const current = study.current;
   if (state.mode === "study") watchQuestion("study", !!current && !busy);
@@ -141,8 +156,8 @@ function renderStudy() {
   }
   for (const id of ["grade", "skip", "learn", "hint"]) field(id).hidden = graded;
   field("result").hidden = !graded;
-  field("detail").textContent = current.detail || "";
-  field("reply").textContent = current.reply || "";
+  field("detail").textContent = explanationText(current.detail);
+  field("reply").textContent = explanationText(current.reply);
   if (!graded) return;
   field("grade-label").textContent = current.grade + (current.skipped ? " (미작성)" : "") + (current.help && !current.excluded ? " · 개념 설명 후" : "");
   field("solution").textContent = current.answer;
@@ -310,9 +325,9 @@ studyAction("advance", nextStudy);
 async function askStudy(question, target = "reply") {
   if (!question) throw new Error("질문을 입력하세요.");
   const { reply, detail, ...current } = study.current;
-  if (target === "reply" && detail) current.detail = detail;
-  const result = await api("/api/ai", { task: "tutor", content: { question, current } });
-  study.current[target] = result.text;
+  if (target === "reply" && detail) current.detail = explanationText(detail);
+  const result = await api("/api/ai", { task: "explain", content: { question, current } });
+  study.current[target] = explanationText(result.text);
   saveStudy();
 }
 studyAction("ask", () => askStudy(field("question").value.trim()));
