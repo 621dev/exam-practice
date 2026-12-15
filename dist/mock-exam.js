@@ -131,6 +131,8 @@ function submitExam(expired) {
 }
 
 function showMode(mock) {
+  byId("study-page").hidden = true;
+  byId("study-mode").setAttribute("aria-pressed", false);
   byId("mock-page").hidden = !mock;
   byId("topic-page").hidden = mock;
   byId("mock-mode").setAttribute("aria-pressed", mock);
@@ -162,5 +164,5 @@ byId("exam-submit").addEventListener("click", () => {
   if (confirm(question)) submitExam(Date.now() >= exam.deadline);
 });
 renderExam();
-showMode(state.mode === "mock");
+if (state.mode !== "study") showMode(state.mode === "mock");
 setInterval(updateExamTime, 1000);

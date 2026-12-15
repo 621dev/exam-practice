@@ -97,7 +97,10 @@ byId("settings-toggle").addEventListener("click", async () => {
   page.hidden = !page.hidden;
   byId("practice-page").hidden = !page.hidden;
   byId("settings-toggle").textContent = page.hidden ? "AI 설정" : "문제 풀이";
-  if (page.hidden) return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
+  if (page.hidden) {
+    if (!byId("study-page").hidden) return byId("study-title").focus();
+    return byId(byId("mock-page").hidden ? "title" : "mock-title").focus();
+  }
   byId("settings-title").focus();
   await run(byId("settings-toggle"), settingsMessage, async () => {
     updateConnections(await api("/api/settings"));

@@ -1,0 +1,258 @@
+"use strict";
+
+const studyKey = "exam-practice-study-v1";
+const stages = ["하", "중하", "중", "중상", "상"];
+const grades = ["정답", "부분 정답", "오답"];
+const rotation = ["C", "이론", "Java", "Python", "이론", "SQL", "이론", "C", "Java", "이론", "Python", "이론", "SQL", "C", "이론", "Java", "이론", "Python", "SQL", "이론"];
+const starters = [
+  {
+    title: "반복 종료 조건", prompt: "다음 C 코드의 실행 결과를 쓰시오.", exact: true,
+    material: 'int i, s = 0;\nfor (i = 1; i < 6; i += 2) {\n    s += i;\n}\nprintf("%d:%d", i, s);',
+    hint: "for문은 본문 실행 후 증감식을 수행하고 조건을 다시 검사합니다.",
+    answer: "7:9", explain: "1, 3, 5를 누적합니다. 마지막 증감 후 i가 7이 되어 반복이 끝납니다. printf의 구분자도 확인하세요.",
+    trace: [["초기화", "i=1, s=0"], ["1회", "s=1, i=3"], ["2회", "s=4, i=5"], ["3회", "s=9, i=7"], ["조건 검사", "7 < 6은 거짓"]]
+  },
+  {
+    title: "OSI 계층 순서", prompt: "다음 OSI 계층을 하위 계층부터 순서대로 보기 기호로 쓰시오.",
+    material: "ㄱ. 전송 계층   ㄴ. 물리 계층\nㄷ. 네트워크 계층   ㄹ. 데이터 링크 계층",
+    hint: "OSI는 통신 기능을 7계층으로 구분합니다. 각 계층이 다루는 데이터 단위를 떠올려 보세요.",
+    answer: "ㄴ ㄹ ㄷ ㄱ", explain: "비트, 프레임, 패킷, 전송 계층의 세그먼트 순으로 올라갑니다.",
+    trace: [["1계층", "ㄴ 물리"], ["2계층", "ㄹ 데이터 링크"], ["3계층", "ㄷ 네트워크"], ["4계층", "ㄱ 전송"]]
+  },
+  {
+    title: "생성자와 오버라이딩", prompt: "다음 Java 프로그램의 실행 결과를 쓰시오.", exact: true,
+    material: 'class A {\n    A() { show(); }\n    void show() { System.out.print("A"); }\n}\nclass B extends A {\n    int n = 4;\n    void show() { System.out.print(n); }\n    public static void main(String[] args) {\n        B b = new B();\n        b.show();\n    }\n}',
+    hint: "객체의 필드는 기본값으로 초기화됩니다. 부모 생성자 실행이 끝난 뒤 자식 필드의 명시적 초기화가 진행됩니다.",
+    answer: "04", explain: "부모 생성자에서도 B의 show가 실행됩니다. 이때 n은 기본값 0입니다. 생성 후 다시 호출하면 4입니다. print는 줄을 바꾸지 않습니다.",
+    trace: [["객체 할당", "n=0"], ["A() → B.show()", "0 출력"], ["B 필드 초기화", "n=4"], ["b.show()", "4 출력"]]
+  },
+  {
+    title: "딕셔너리 항목 순회", prompt: "다음 Python 코드의 실행 결과를 쓰시오.", exact: true,
+    material: "d = {'A': 2, 'B': 5}\nfor pair in d.items():\n    if pair[1] > 3:\n        print(pair)",
+    hint: "items()를 순회하면 키와 값이 한 쌍인 튜플을 얻습니다.",
+    answer: "('B', 5)", explain: "두 번째 항목만 조건을 통과합니다. 튜플의 괄호, 문자열 따옴표, 쉼표 뒤 공백을 확인하세요.",
+    trace: [["('A', 2)", "2 > 3은 거짓"], ["('B', 5)", "5 > 3은 참"]]
+  },
+  {
+    title: "이상 현상 분류", prompt: "각 사례에 해당하는 데이터베이스 이상 현상의 이름을 순서대로 쓰시오.",
+    material: "① 마지막 수강 내역을 지웠더니 강의 정보도 사라졌다.\n② 담당 교수 이름을 일부 행만 바꿔 서로 달라졌다.\n③ 수강생이 없으면 새 강의를 등록할 수 없다.",
+    hint: "한 테이블에 서로 다른 종류의 사실이 중복 저장되면 데이터 변경 과정에서 이상 현상이 생길 수 있습니다.",
+    answer: "삭제 이상, 갱신 이상, 삽입 이상", explain: "각 사례에서 문제를 일으킨 연산을 확인합니다. 행 제거, 일부 값 변경, 새 행 추가 순입니다.",
+    trace: [["①", "삭제 이상"], ["②", "갱신 이상"], ["③", "삽입 이상"]]
+  }
+];
+
+let study;
+let busy = false;
+const field = (name) => byId("study-" + name);
+
+function saveStudy() {
+  try {
+    localStorage.setItem(studyKey, JSON.stringify(study));
+  } catch {
+    field("message").textContent = "저장 공간이 부족해 새로고침하면 최근 기록이 사라질 수 있습니다.";
+  }
+}
+
+async function showStudy() {
+  byId("mock-page").hidden = byId("topic-page").hidden = true;
+  field("page").hidden = false;
+  for (const mode of ["mock", "topic", "study"]) byId(mode + "-mode").setAttribute("aria-pressed", mode === "study");
+  state.mode = "study";
+  save();
+  if (study) return;
+  try {
+    study = JSON.parse(localStorage.getItem(studyKey));
+    if (!study) {
+      const seed = serverAvailable ? await api("/api/study-start") : {};
+      study = {
+        start: seed.start || 1, counts: seed.counts || [0, 0, 0], weak: seed.weak || {},
+        levels: seed.levels || { C: 0, Java: 2, Python: 0, SQL: 3, 이론: 0 }, history: []
+      };
+      saveStudy();
+    }
+    renderStudy();
+  } catch {
+    field("message").textContent = "학습 기록을 열 수 없습니다. 서버를 다시 시작하고 새로고침하세요.";
+  }
+}
+
+function renderStudy() {
+  const current = study.current;
+  const graded = Boolean(current?.grade);
+  const totals = grades.map((grade, index) => grade + " " + study.counts[index]);
+  const levels = Object.entries(study.levels).map(([topic, level]) => topic + " " + stages[level]);
+  field("stats").textContent = totals.join(" · ") + "  |  " + levels.join(" · ");
+  field("notes").textContent = study.notes || "채점 후 기록을 정리할 수 있습니다.";
+  field("next").hidden = Boolean(current);
+  field("body").hidden = !current;
+  if (!current) return;
+  field("number").textContent = `문제 ${current.number} · ${current.topic} · ${current.level}`;
+  field("prompt").textContent = current.prompt;
+  field("material").hidden = !current.material;
+  field("material").textContent = current.material || "";
+  field("help").textContent = current.help ? current.hint + (current.excluded ? " (채점 제외)" : " (개념 설명 후)") : "";
+  for (const id of ["answer", "work"]) {
+    field(id).value = current[id === "answer" ? "input" : "work"] || "";
+    field(id).readOnly = graded || busy;
+  }
+  for (const id of ["grade", "skip", "learn", "hint"]) field(id).hidden = graded;
+  field("result").hidden = !graded;
+  field("reply").textContent = current.reply || "";
+  if (!graded) return;
+  field("grade-label").textContent = current.grade + (current.skipped ? " (미작성)" : "") + (current.help && !current.excluded ? " · 개념 설명 후" : "");
+  field("solution").textContent = current.answer;
+  field("reason").textContent = [current.reason, current.explain].filter(Boolean).join("\n");
+  const table = field("trace");
+  table.replaceChildren();
+  if (current.trace?.length) {
+    for (const [step, value] of [["단계", "값·판단"], ...current.trace]) {
+      const row = table.insertRow();
+      row.insertCell().textContent = step;
+      row.insertCell().textContent = value;
+    }
+  }
+}
+
+async function nextStudy() {
+  const index = study.history.length;
+  const topic = rotation[index % rotation.length];
+  const level = stages[study.levels[topic]];
+  const recent = study.history.filter((item) => item.topic === topic).slice(-5);
+  const weak = recent.filter((item) => item.grade !== "정답").map((item) => item.title);
+  const question = starters[index] || (await api("/api/ai", {
+    task: "study", content: { topic, difficulty: level, weak: [study.weak[topic], ...weak], recent: recent.map((item) => item.prompt) }
+  })).question;
+  study.current = { ...question, topic, level, number: study.start + index };
+  field("question").value = "";
+  saveStudy();
+}
+
+function adjustLevels(records) {
+  for (const topic of new Set(records.slice(-5).map((item) => item.topic))) {
+    const last = records.filter((item) => item.topic === topic).slice(-5);
+    const mean = last.reduce((sum, item) => sum + [1, 0.5, 0][grades.indexOf(item.grade)], 0) / last.length;
+    const level = study.levels[topic];
+    if (mean >= 0.8) study.levels[topic] = Math.min(4, level + 1);
+    if (mean <= 0.35 && last.at(-1).grade !== "정답") study.levels[topic] = Math.max(0, level - 1);
+  }
+}
+
+function organizeStudy() {
+  if (!study) return;
+  field("note-status").textContent = "정리 중…";
+  setTimeout(() => {
+    const concepts = new Map();
+    const mistakes = [];
+    const log = study.history.map((item) => {
+      if (!concepts.has(item.title)) concepts.set(item.title, { ...item, numbers: [] });
+      concepts.get(item.title).numbers.push(item.number);
+      if (["오답", "부분 정답"].includes(item.grade)) mistakes.push(`□ ${item.number}번 ${item.title} · ${item.reason || item.explain}`);
+      return `${item.number}번 ${item.topic} · ${item.title} · ${item.grade}${item.skipped ? " (미작성)" : ""}${item.help && !item.excluded ? " (개념 설명 후)" : ""}\n내 답안  ${item.input || "미작성"}\n정답  ${item.answer}`;
+    });
+    const entries = [...concepts.values()];
+    study.notes = ["오답노트", field("stats").textContent, ...log, "\n실수 패턴과 체크리스트", ...mistakes,
+      "\n개념정리", ...entries.map((item) => `${item.title} (${item.numbers.join(", ")}번) · ${item.hint}`),
+      "\n이론 요약노트", ...entries.filter((item) => item.topic === "이론").map((item) => item.title + " · " + item.explain.split("\n")[0])].join("\n");
+    field("notes").textContent = study.notes;
+    field("note-status").textContent = "학습 기록 정리 완료";
+    saveStudy();
+  }, 0);
+}
+
+async function gradeStudy(skip) {
+  const current = study.current;
+  if (current.grade) return;
+  const input = current.input || "";
+  const skipped = skip || /^(모르겠다|넘어가자|모르겠어요|모름)$/.test(input.trim());
+  if (!skipped && !input.trim()) throw new Error("답안을 입력하거나 모르겠다를 선택하세요.");
+  const compact = (text) => text.toLowerCase().replace(/[\s,.:;'"()\[\]→]+/g, "");
+  const matched = current.exact ? input === current.answer : compact(input) === compact(current.answer);
+  const tokens = (text) => text.toLowerCase().match(/-?\d+(?:\.\d+)?|[a-z가-힣]+/g)?.join("|");
+  const format = current.exact && !matched && Boolean(tokens(input)) && tokens(input) === tokens(current.answer);
+  let grade = matched ? "정답" : format ? "부분 정답" : "오답";
+  let reason = format ? "출력 형식이 다릅니다. 구분자, 대소문자, 따옴표와 공백을 대조하세요." : "";
+  if (skipped) {
+    grade = "오답";
+    reason = "미작성입니다. 아래 풀이를 단계별로 확인하세요.";
+  } else if (!current.excluded && (!matched || current.work)) {
+    try {
+      const result = await api("/api/ai", { task: "tutor", content: { request: "채점", current } });
+      const assessment = JSON.parse(result.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""));
+      if (!grades.includes(assessment.grade) || typeof assessment.reason !== "string") throw new Error();
+      if (!matched && !format) grade = current.exact && assessment.grade === "정답" ? "부분 정답" : assessment.grade;
+      reason = assessment.reason;
+    } catch {
+      if (!format && !matched) {
+        const parts = current.answer.split(/[,\s]+/).filter(Boolean);
+        if (parts.length > 1 && parts.some((part) => input.split(/[,\s]+/).includes(part))) grade = "부분 정답";
+      }
+      reason += " AI 피드백을 사용할 수 없어 답안 대조로 채점했습니다. 모범 답안과 풀이를 확인하세요.";
+    }
+  }
+  if (current.prompt.includes("보기 기호") && /[가-힣]/.test(input) && !skipped) {
+    reason += " 보기 기호 대신 이름을 쓰면 감점될 수 있습니다.";
+    if (grade === "정답") grade = "부분 정답";
+  }
+  const previous = study.history.filter((item) => item.title === current.title && ["오답", "부분 정답"].includes(item.grade));
+  if (previous.length) reason += " 이전 실수 문항 " + previous.map((item) => item.number).join(", ") + "번";
+  Object.assign(current, { grade: current.excluded ? "채점 제외" : grade, reason, skipped });
+  study.history.push({ ...current });
+  if (!current.excluded) {
+    study.counts[grades.indexOf(grade)]++;
+    const records = study.history.filter((item) => !item.excluded);
+    if (records.length % 5 === 0) {
+      adjustLevels(records);
+      organizeStudy();
+    }
+  }
+  saveStudy();
+}
+
+function studyAction(id, action) {
+  field(id).addEventListener("click", async () => {
+    if (busy || !study) return;
+    busy = true;
+    field("message").textContent = "처리 중…";
+    renderStudy();
+    try {
+      await action();
+      field("message").textContent = "";
+    } catch (error) {
+      field("message").textContent = error.message;
+    } finally {
+      busy = false;
+      renderStudy();
+    }
+  });
+}
+
+for (const id of ["answer", "work"]) {
+  field(id).addEventListener("input", (event) => {
+    study.current[id === "answer" ? "input" : "work"] = event.target.value;
+    saveStudy();
+  });
+}
+for (const id of ["hint", "learn"]) {
+  studyAction(id, () => {
+    const current = study.current;
+    current.help = true;
+    current.excluded ||= id === "learn" || current.exclude || current.hint.includes(current.answer);
+    saveStudy();
+  });
+}
+studyAction("grade", () => gradeStudy(false));
+studyAction("skip", () => gradeStudy(true));
+studyAction("next", nextStudy);
+studyAction("advance", nextStudy);
+studyAction("ask", async () => {
+  const question = field("question").value.trim();
+  if (!question) throw new Error("질문을 입력하세요.");
+  const { reply, ...current } = study.current;
+  const result = await api("/api/ai", { task: "tutor", content: { question, current } });
+  study.current.reply = result.text;
+  saveStudy();
+});
+field("organize").addEventListener("click", organizeStudy);
+field("mode").addEventListener("click", showStudy);
+if (state.mode === "study") showStudy();

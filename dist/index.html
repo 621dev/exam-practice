@@ -20,7 +20,32 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
   <nav class="mode-nav" aria-label="문제 풀이 방식">
     <button id="topic-mode" type="button" aria-pressed="true">주제별 연습</button>
     <button id="mock-mode" type="button" aria-pressed="false">실전 모의고사</button>
+    <button id="study-mode" type="button" aria-pressed="false">맞춤 연습</button>
   </nav>
+  <section id="study-page" hidden>
+    <h1 id="study-title" tabindex="-1">맞춤 연습</h1>
+    <p class="intro" id="study-stats"></p>
+    <div class="card">
+      <p id="study-message" role="status"></p>
+      <button id="study-next" class="primary" type="button">시작하기</button>
+      <div id="study-body" hidden>
+        <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
+        <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
+        <p id="study-help" class="ai-text"></p>
+        <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
+        <label for="study-work">풀이 과정 (선택)</label><textarea id="study-work"></textarea>
+        <div class="actions"><button id="study-grade" class="primary">채점하기</button><button id="study-skip">모르겠다 · 넘어가기</button></div>
+        <section class="result" id="study-result" hidden>
+          <strong id="study-grade-label"></strong><pre id="study-solution"></pre><p id="study-reason" class="ai-text"></p>
+          <table id="study-trace" style="width:100%;text-align:left;overflow-wrap:anywhere"></table>
+          <label for="study-question">추가 질문</label><input id="study-question" placeholder="예: 변수 변화를 도식으로 설명해 줘">
+          <div class="actions"><button id="study-ask">질문하기</button><button id="study-advance" class="primary next">다음 문제</button></div>
+          <p class="ai-text" id="study-reply"></p>
+        </section>
+      </div>
+    </div>
+    <details><summary>학습 노트</summary><button id="study-organize">지금 정리</button><p id="study-note-status" role="status"></p><div class="ai-text" id="study-notes"></div></details>
+  </section>
   <section id="topic-page">
   <h1>주제별 연습</h1>
   <p class="intro">한 문제씩 풀고, 해설을 확인한 뒤 다음 문제로 넘어가세요.</p>
@@ -112,4 +137,5 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
 <script src="app.js"></script>
 <script src="ai.js"></script>
 <script src="mock-exam.js"></script>
+<script src="study.js"></script>
 </html>
