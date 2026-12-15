@@ -117,3 +117,42 @@ function createStorage({ revision, data }) {
     }
   };
 }
+
+// Convert pre-binary grading records in memory, leaving original backup files intact.
+function legacyGrade(value) {
+  return value === "부분 정답" ? "오답" : value;
+}
+
+function upgradeRecord(key, data) {
+  if (!data || typeof data !== "object") return data;
+  if (key === "exam-practice-v1") {
+    for (const entry of Object.values(data.entries || {})) {
+      if (entry?.status === "partial") entry.status = "retry";
+    }
+  } else if (key === "exam-practice-study-v1" || key === "exam-practice-import-v1") {
+    const rows = Array.isArray(data) ? data : Array.isArray(data.history) ? data.history : [];
+    for (const row of [...rows, data.current]) {
+      if (row?.grade) row.grade = legacyGrade(row.grade);
+    }
+    if (Array.isArray(data.counts) && data.counts.length === 3 &&
+        data.counts.every(n => Number.isSafeInteger(n) && n >= 0)) {
+      const [right, incomplete, wrong] = data.counts;
+      data.counts = [right, incomplete + wrong];
+    }
+    if (typeof data.notes === "string") data.notes = data.notes.replace(/(번 · [^\n]+ · )부분 정답$/gm, "$1오답");
+  } else if (key === "exam-practice-mock-v1") {
+    for (const round of [data, ...(Array.isArray(data.archive) ? data.archive : [])]) {
+      for (const [i, score] of Object.entries(round?.scores || {})) {
+        if (Number.isFinite(score) && score > 0 && score < 5 && Number.isInteger(score * 2)) round.scores[i] = 0;
+      }
+    }
+  } else if (key === "exam-practice-difficulty-v1" && data.rules) {
+    delete data.rules.partial;
+  }
+  return data;
+}
+
+function stored(key) {
+  try { return upgradeRecord(key, JSON.parse(learningStorage.getItem(key))); }
+  catch { return null; }
+}

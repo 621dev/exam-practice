@@ -2,7 +2,7 @@
 
 const studyKey = "exam-practice-study-v1";
 const stages = ["하", "중하", "중", "중상", "상"];
-const grades = ["정답", "부분 정답", "오답"];
+const grades = ["정답", "오답"];
 const rotation = ["C", "이론", "Java", "Python", "이론", "SQL", "이론", "C", "Java", "이론", "Python", "이론", "SQL", "C", "이론", "Java", "이론", "Python", "SQL", "이론"];
 const starters = [
   {
@@ -71,7 +71,7 @@ byId("difficulty-form").addEventListener("submit", (event) => {
     return;
   }
   try {
-    const session = study || JSON.parse(learningStorage.getItem(studyKey));
+    const session = study || stored(studyKey);
     const start = interval === difficultyInterval ? intervalStart : gradedRecords(session).length;
     const nextRules = readRuleFields();
     if (nextRules.down >= nextRules.up) {
@@ -102,11 +102,11 @@ async function showStudy() {
   selectPage("study");
   if (study) return renderStudy();
   try {
-    study = JSON.parse(learningStorage.getItem(studyKey));
+    study = stored(studyKey);
     if (!study) {
-      const seed = serverAvailable ? await api("/api/study-start") : {};
+      const seed = serverAvailable ? upgradeRecord(studyKey, await api("/api/study-start")) : {};
       study = {
-        start: seed.start || 1, counts: seed.counts || [0, 0, 0], weak: seed.weak || {},
+        start: seed.start || 1, counts: seed.counts || [0, 0], weak: seed.weak || {},
         levels: seed.levels || { C: 0, Java: 2, Python: 0, SQL: 3, 이론: 0 }, history: []
       };
       saveStudy();
@@ -190,7 +190,7 @@ function adjustLevels(records) {
   for (const topic of new Set(records.slice(-difficultyInterval).map((item) => item.topic))) {
     if (rules.fixed[topic] != null) continue;
     const last = records.filter((item) => item.topic === topic).slice(-rules.window);
-    const mean = last.reduce((sum, item) => sum + [1, rules.partial, 0][grades.indexOf(item.grade)], 0) / last.length;
+    const mean = last.filter(item => item.grade === "정답").length / last.length;
     const level = study.levels[topic];
     if (mean >= rules.up / 100) study.levels[topic] = Math.min(4, level + 1);
     if (mean <= rules.down / 100 && last.at(-1).grade !== "정답") study.levels[topic] = Math.max(0, level - 1);
@@ -206,7 +206,7 @@ function organizeStudy() {
     const log = study.history.map((item) => {
       if (!concepts.has(item.title)) concepts.set(item.title, { ...item, numbers: [] });
       concepts.get(item.title).numbers.push(item.number);
-      if (["오답", "부분 정답"].includes(item.grade)) mistakes.push(`□ ${item.number}번 ${item.title} · ${item.reason || item.explain}`);
+      if (item.grade === "오답") mistakes.push(`□ ${item.number}번 ${item.title} · ${item.reason || item.explain}`);
       return `${item.number}번 ${item.topic} · ${item.title} · ${item.grade}${item.skipped ? " (미작성)" : ""}${item.help && !item.excluded ? " (개념 설명 후)" : ""}\n내 답안  ${item.input || "미작성"}\n정답  ${item.answer}`;
     });
     const entries = [...concepts.values()];
@@ -219,17 +219,6 @@ function organizeStudy() {
   }, 0);
 }
 
-function numericVerdict(current, input) {
-  const number = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
-  const expected = outputValues(current.answer);
-  const actual = outputValues(input);
-  if (!expected.length || !actual.length || !expected.every(v => number.test(v)) ||
-      !actual.every(v => number.test(v))) return null;
-  if (number.test(current.answer.trim()) && number.test(input.trim()) &&
-      Number(expected[0]) !== Number(actual[0])) return "오답";
-  if (!current.exact) return null;
-  return expected.some((v, i) => actual[i] === v) ? "부분 정답" : "오답";
-}
 
 async function gradeStudy(skip) {
   const current = study.current;
@@ -240,37 +229,34 @@ async function gradeStudy(skip) {
   stopClock();
   const matched = current.exact ? input === current.answer : isCorrect(current, input);
   const format = current.exact && !matched && sameOutputValues(input, current.answer);
-  let grade = matched ? "정답" : format ? "부분 정답" : "오답";
+  let grade = matched ? "정답" : "오답";
   let reason = format ? "출력 형식이 다릅니다. 구분자, 대소문자, 따옴표와 공백을 대조하세요." : "";
   if (skipped) {
     grade = "오답";
     reason = "미작성입니다. 아래 풀이를 단계별로 확인하세요.";
   } else if (!current.excluded && !matched && !format) {
-    const numeric = numericVerdict(current, input);
-    if (numeric) {
-      grade = numeric;
-      reason = "숫자와 출력 순서를 모범 답안과 대조했습니다.";
+    if (current.exact) {
+      reason = "출력값과 순서를 모범 답안과 대조하세요.";
+    } else if (Number.isFinite(Number(current.answer)) && Number.isFinite(Number(input)) && Number(current.answer) !== Number(input)) {
+      reason = "계산 결과가 모범 답안과 다릅니다.";
     } else {
-      field("message").textContent = "AI가 답안의 의미와 부분 점수를 확인하고 있습니다…";
+      field("message").textContent = "AI가 답안의 의미를 확인하고 있습니다…";
       try {
         const result = await api("/api/ai", { task: "tutor", content: { request: "채점", current } });
         const assessment = JSON.parse(result.text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ""));
         if (!grades.includes(assessment.grade) || typeof assessment.reason !== "string") throw new Error();
-        grade = current.exact && assessment.grade === "정답" ? "부분 정답" : assessment.grade;
-        if (Number.isFinite(Number(current.answer)) && Number.isFinite(Number(input)) && Number(current.answer) !== Number(input)) grade = "오답";
+        grade = assessment.grade;
         reason = assessment.reason;
       } catch {
-        const parts = current.answer.split(/[,\s]+/).filter(Boolean);
-        if (parts.length > 1 && parts.some((part) => input.split(/[,\s]+/).includes(part))) grade = "부분 정답";
         reason += " AI 피드백을 사용할 수 없어 답안 대조로 채점했습니다. 모범 답안과 풀이를 확인하세요.";
       }
     }
   }
   if (current.prompt.includes("보기 기호") && /[가-힣]/.test(input) && !skipped) {
-    reason += " 보기 기호 대신 이름을 쓰면 감점될 수 있습니다.";
-    if (grade === "정답") grade = "부분 정답";
+    reason += " 보기 기호 대신 이름을 쓰면 오답입니다.";
+    grade = "오답";
   }
-  const previous = study.history.filter((item) => item.title === current.title && ["오답", "부분 정답"].includes(item.grade));
+  const previous = study.history.filter((item) => item.title === current.title && item.grade === "오답");
   if (previous.length) reason += " 이전 실수 문항 " + previous.map((item) => item.number).join(", ") + "번";
   Object.assign(current, { grade: current.excluded ? "채점 제외" : grade, reason, skipped });
   study.history.push({ ...current, recorded: Date.now() });

@@ -4,7 +4,7 @@ const byId = (id) => document.getElementById(id);
 const storageKey = "exam-practice-v1";
 let state = { index: 0, entries: {} };
 try {
-  const saved = JSON.parse(learningStorage.getItem(storageKey));
+  const saved = stored(storageKey);
   if (saved?.entries) {
     if (Array.isArray(saved.generated)) questions.push(...saved.generated);
     if (questions[saved.index]) state = saved;
@@ -29,7 +29,7 @@ function normalize(value) {
     .replace(/[~～,;|\\\[\]\s]+/g, " ").trim();
 }
 
-const statusNames = { correct: "정답", partial: "부분 정답", retry: "오답", manual: "직접 확인", reveal: "해설 확인" };
+const statusNames = { correct: "정답", retry: "오답", manual: "직접 확인", reveal: "해설 확인" };
 const topics = ["전체", "프로그래밍", "데이터베이스", "네트워크", "소프트웨어 테스트", "운영체제", "정보보안", "기타"];
 const topicFilter = byId("topic-filter");
 topicFilter.replaceChildren(...topics.map((topic) => new Option(topic, topic)));
@@ -175,7 +175,7 @@ byId("form").addEventListener("submit", (event) => {
   if (question.manual) setStatus(input.value === question.answer ? "correct" : "manual");
   else setStatus(isCorrect(question, input.value) ? "correct" : "retry");
 });
-for (const grade of ["correct", "partial", "retry"]) {
+for (const grade of ["correct", "retry"]) {
   byId("self-" + grade).onclick = () => setStatus(grade);
 }
 byId("reveal").addEventListener("click", () => {

@@ -97,7 +97,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     </section>
     <section class="card"><h2>모의고사 성적 추이</h2><div id="score-chart"></div></section>
     <section class="card"><h2>분야별 정답률</h2>
-      <p class="quiet">문항별 기록이 있는 답안 중 완전히 맞힌 비율입니다. 부분 정답은 별도로 집계합니다.</p>
+      <p class="quiet">문항별 기록이 있는 답안 중 완전히 맞힌 비율입니다.</p>
       <div id="breakdown"></div>
     </section>
     <section class="card"><h2>복습할 개념</h2><p id="weak-topics" class="ai-text"></p></section>
@@ -109,7 +109,6 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
     <label class="check"><input id="due-only" type="checkbox">오늘까지 복습할 문제만 보기</label>
     <div class="metrics">
       <label>분야<select id="review-topic"></select></label>
-      <label>결과<select id="review-grade"><option value="">전체</option><option>오답</option><option>부분 정답</option></select></label>
       <label>검색<input id="review-query" type="search" placeholder="문제, 개념, 답안"></label>
     </div>
     <p id="review-count" role="status"></p><div id="mistakes"></div>
@@ -161,7 +160,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
         <strong id="verdict"></strong><pre id="solution"></pre><p id="explanation"></p>
         <div id="self-grade" hidden>
           <p>모범 답안과 비교해 채점 결과를 선택하면 통계에 반영됩니다.</p>
-          <div class="actions"><button id="self-correct">정답</button><button id="self-partial">부분 정답</button><button id="self-retry">오답</button></div>
+          <div class="actions"><button id="self-correct">정답</button><button id="self-retry">오답</button></div>
         </div>
       </section>
       <details id="ai-controls" class="ai-controls">

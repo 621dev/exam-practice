@@ -6,15 +6,11 @@ const ruleSpecs = {
   window: ["분야별 평가 문항 수", 5, 1],
   up: ["상승 기준 (%)", 80, 1, 100],
   down: ["하락 기준 (%)", 35, 0, 99],
-  partial: ["부분 정답 배점", 0.5, 0, 1, 0.01],
   theory: ["이론 출제 비율 (%)", 40, 0, 100],
   retry: ["AI 오답 복습 확률 (%)", 30, 0, 100],
   notes: ["노트 정리 주기", 5, 1]
 };
 const defaults = Object.fromEntries(Object.entries(ruleSpecs).map(([key, spec]) => [key, spec[1]]));
-function stored(key) {
-  try { return JSON.parse(learningStorage.getItem(key)); } catch { return null; }
-}
 let imported = stored(importKey) || [];
 let rules = { ...defaults, fixed: {}, ...stored("exam-practice-difficulty-v1")?.rules };
 
@@ -58,7 +54,7 @@ function learningRows(session) {
   const rows = (session?.history || []).filter((item) => grades.includes(item.grade)).map((item) => ({ ...item, source: "맞춤" }));
   for (const [index, entry] of Object.entries(state.entries)) {
     const item = questions[index];
-    if (!item || !["correct", "partial", "retry"].includes(entry.status)) continue;
+    if (!item || !["correct", "retry"].includes(entry.status)) continue;
     rows.push({ ...item, number: Number(index) + 1, topic: questionTopic(item), source: "주제별", elapsed: entry.elapsed, input: entry.answer, grade: statusNames[entry.status], recorded: entry.recorded });
   }
   for (const round of allRounds()) rows.push(...roundRows(round));
@@ -105,11 +101,10 @@ function dashboard(rows, session) {
 
 function renderMistakes() {
   const topic = byId("review-topic").value;
-  const grade = byId("review-grade").value;
   const query = byId("review-query").value.trim().toLowerCase();
   const items = learningRows(study || stored(studyKey)).filter((row) =>
     (!byId("due-only").checked || isDue(row)) &&
-    row.grade !== "정답" && (!topic || topic === row.topic) && (!grade || grade === row.grade) &&
+    row.grade !== "정답" && (!topic || topic === row.topic) &&
     [row.title,row.input,row.prompt,row.answer,row.explain].join(" ").toLowerCase().includes(query));
   byId("review-count").textContent = "복습할 문제 " + items.length + "개";
   byId("mistakes").replaceChildren(...items.map((row) => {
@@ -165,7 +160,7 @@ function parseMarkdown(text) {
     if (cells.includes("결과") && cells.includes("번호")) { header = cells; continue; }
     const cell = (key) => cells[header.indexOf(key)] || "";
     const number = Number(cell("번호").replace(/번$/, ""));
-    const grade = cell("결과");
+    const grade = legacyGrade(cell("결과"));
     if (Number.isSafeInteger(number) && number > 0 && grades.includes(grade) && cell("분야") && cell("개념")) {
       rows.push({ number, grade, source: "가져옴", topic: cell("분야"), title: cell("개념"), prompt: cell("문제"), input: cell("내 답안"), answer: cell("정답"), explain: cell("해설") });
     }
@@ -182,6 +177,8 @@ function snapshot() {
 }
 
 function restore(data) {
+  for (const key of backupKeys()) upgradeRecord(key, data?.[key]);
+  const dictionary = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const practice = data?.[storageKey];
   const session = data?.[studyKey];
   const attempt = data?.[examKey];
@@ -193,7 +190,6 @@ function restore(data) {
   if (practice?.annotations && (!dictionary(practice.annotations) || Object.values(practice.annotations).some((record) =>
     !dictionary(record?.item) || typeof record.item.title !== "string" || typeof record.note !== "string" ||
     typeof record.star !== "boolean" || typeof record.source !== "string"))) invalid();
-  const dictionary = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
   const validLevel = (value) => nonnegative(value) && value < stages.length;
   const validIndex = (key, length) => nonnegative(Number(key)) && String(Number(key)) === key && Number(key) < length;
@@ -205,7 +201,7 @@ function restore(data) {
   if (practice.reviews && (!dictionary(practice.reviews) || Object.values(practice.reviews).some((review) =>
     !nonnegative(review?.step) || review.step > 4 || !Number.isFinite(Date.parse(review.due))))) invalid();
   if (session != null && (!dictionary(session) || !nonnegative(session.start) || !dictionary(session.weak) ||
-      !Array.isArray(session.counts) || session.counts.length !== 3 || !session.counts.every(nonnegative) ||
+      !Array.isArray(session.counts) || session.counts.length !== 2 || !session.counts.every(nonnegative) ||
       !subjects.every((topic) => validLevel(session.levels?.[topic])) || !Array.isArray(session.history) ||
       session.history.some((item) => !subjects.includes(item?.topic) || ![...grades, "채점 제외"].includes(item.grade)))) invalid();
   const validPaper = (paper) => Array.isArray(paper) && paper.every((item) => validQuestion(item) && subjects.includes(item.topic));
@@ -217,7 +213,7 @@ function restore(data) {
     typeof round.submitted === "boolean" &&
     (!round.flags || (Array.isArray(round.flags) && round.flags.length === 20 && round.flags.every((flag) => typeof flag === "boolean"))) &&
     (!round.scores || (dictionary(round.scores) && Object.entries(round.scores).every(([key, score]) =>
-      validIndex(key, 20) && Number.isFinite(score) && score >= 0 && score <= 5 && Number.isInteger(score * 2))));
+      validIndex(key, 20) && [0, 5].includes(score))));
   if (practice?.draft && (!Array.isArray(practice.draft.plan) || practice.draft.plan.length !== 20 ||
       !practice.draft.plan.every((topic) => subjects.includes(topic)) ||
       !validPaper(practice.draft.paper) || practice.draft.paper.length > 20)) invalid();
@@ -313,4 +309,4 @@ picker.onchange = async () => {
 for (const mode of ["review","dashboard","saved","concepts"]) byId(mode + "-mode").onclick = () => openLearning(mode);
 for (const id of ["saved-filter","saved-search"]) byId(id).oninput = renderSaved;
 for (const id of ["concepts-filter","concepts-search"]) byId(id).oninput = () => renderConcepts();
-for (const id of ["review-topic","review-grade","review-query","due-only"]) byId(id).oninput = renderMistakes;
+for (const id of ["review-topic","review-query","due-only"]) byId(id).oninput = renderMistakes;

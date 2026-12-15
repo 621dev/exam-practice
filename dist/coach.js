@@ -43,7 +43,6 @@ function mistakeFocus(row) {
   if (row.skipped || !row.input?.trim()) return "미작성 · 풀이의 첫 단계와 핵심 개념부터 확인하세요.";
   if (row.answer && sameOutputValues(row.input, row.answer) && row.input !== row.answer)
     return "표기 차이 · 값의 순서가 같습니다. 구분자와 줄바꿈을 확인하세요.";
-  if (row.grade === "부분 정답") return "부분 정답 · 빠진 조건과 답안 항목을 하나씩 대조하세요.";
   if (["SQL", "데이터베이스"].includes(row.topic)) return "SQL · 조건 적용 전후의 행과 집계 단위를 확인하세요.";
   if (["C", "Java", "Python", "프로그래밍"].includes(row.topic)) return "코드 추적 · 반복마다 변수 값을 적고 처음 예상과 달라진 지점을 찾으세요.";
   return "개념 구분 · 문제의 핵심 조건과 비슷한 용어의 차이를 적어 보세요.";
@@ -68,18 +67,17 @@ function topicStats(rows) {
   const groups = new Map();
   for (const row of rows) {
     const key = row.topic || "기타";
-    if (!groups.has(key)) groups.set(key, { topic:key, total:0, missed:0, partial:0, timed:0, ms:0 });
+    if (!groups.has(key)) groups.set(key, { topic:key, total:0, missed:0, timed:0, ms:0 });
     const group = groups.get(key);
     group.total++;
     if (row.grade !== "정답") group.missed++;
-    if (row.grade === "부분 정답") group.partial++;
     if (Number.isFinite(row.elapsed) && row.elapsed > 0) {
       group.timed++;
       group.ms += row.elapsed;
     }
   }
   // Smooth sparse samples so a single mistake does not dominate repeated misses.
-  const priority = g => (g.missed - g.partial * 0.5) / (g.total + 2);
+  const priority = g => g.missed / (g.total + 2);
   return [...groups.values()].sort((a,b) => priority(b) - priority(a) || b.missed - a.missed);
 }
 
@@ -122,16 +120,16 @@ function renderCoach(rows) {
   if (scores.length) {
     const diff = last - scores[0];
     tip = "최근 모의고사 " + last + "점" + (scores.length > 1 ? " (직전 대비 " + (diff > 0 ? "+" : "") + diff + "점)" : "") +
-      " · " + (last < 60 ? "기본 개념부터 다시 확인하세요." : diff < 0 ? "직전 회차와 비교해 감점 원인을 확인하세요." : "부분 감점과 풀이 시간을 점검하세요.");
+      " · " + (last < 60 ? "기본 개념부터 다시 확인하세요." : diff < 0 ? "직전 회차와 비교해 감점 원인을 확인하세요." : "오답과 풀이 시간을 점검하세요.");
   }
   box.append(element("p", tip));
   if (weak) {
-    box.append(element("p", "우선 학습 분야 · " + weak + " (최근 모의고사 우선, 부분 정답은 오답의 절반으로 반영)"));
+    box.append(element("p", "우선 학습 분야 · " + weak + " (최근 모의고사 우선)"));
     const button = element("button", weak + " 오답 복습");
     button.className = "primary";
     button.onclick = () => {
       byId("due-only").checked = false;
-      byId("review-query").value = byId("review-grade").value = "";
+      byId("review-query").value = "";
       openLearning("review");
       byId("review-topic").value = weak;
       renderMistakes();
@@ -143,7 +141,7 @@ function renderCoach(rows) {
   for (const g of topics) {
     const average = g.timed ? "평균 " + duration(g.ms / g.timed) + " (" + g.timed + "문제)" : "시간 기록 없음";
     const card = element("div", "");
-    card.append(element("strong", g.topic), element("div", "오답 " + (g.missed - g.partial) + " · 부분 " + g.partial + " / 총 " + g.total), element("small", average));
+    card.append(element("strong", g.topic), element("div", "오답 " + g.missed + " / 총 " + g.total), element("small", average));
     list.append(card);
   }
   box.append(list);

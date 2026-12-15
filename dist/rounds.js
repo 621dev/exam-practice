@@ -133,22 +133,15 @@ byId("exam-flag").onchange = (event) => {
 
 function automaticScore(question, input) {
   if (!input.trim()) return 0;
-  if (question.exact && input === question.answer) return 5;
-  if (!question.exact && isCorrect(question, input)) return 5;
-  const expected = outputValues(question.answer);
-  const actual = outputValues(input);
-  if (sameOutputValues(input, question.answer)) return 2.5;
-  if (expected.length < 2 || actual.length > expected.length || !/[\d,\n]/.test(question.answer)) return 0;
-  const correct = expected.filter((value, index) => value === actual[index]).length;
-  return Math.round(10 * correct / expected.length) / 2;
+  return (question.exact ? input === question.answer : isCorrect(question, input)) ? 5 : 0;
 }
 
 function roundRows(round) {
   return (round.paper || mockQuestions).map((item, index) => {
     const input = round.answers[index];
     const topic = item.topic || ["C","Java","Python","C","Python","Java","SQL","SQL","SQL"][index] || "이론";
-    const points = round.scores?.[index] ?? automaticScore(item, input);
-    const grade = points === 5 ? "정답" : points > 0 ? "부분 정답" : "오답";
+    const points = (round.scores?.[index] ?? automaticScore(item, input)) === 5 ? 5 : 0;
+    const grade = points === 5 ? "정답" : "오답";
     return { ...item, elapsed: round.times?.[index], input, points, grade, topic, title: item.title || item.prompt, number: index + 1,
       source: "모의고사 " + (round.round || 1) + "회", recorded: round.finished || round.deadline };
   });
@@ -175,7 +168,7 @@ function renderAnalysis(round, rows) {
     lines.unshift("총 소요 시간 " + duration(total) + " · 문항 평균 " + duration(total / rows.length));
   }
   if (slow.length) lines.push("7분 30초 초과  " + slow.map((item) => item.number + "번 " + item.topic).join(", "));
-  lines.push("부분 점수는 답안 요소와 출력 형식으로 추정합니다. 아래에서 직접 수정할 수 있습니다.");
+  lines.push("정답은 5점, 오답은 0점입니다. 아래에서 판정을 수정할 수 있습니다.");
   byId("round-analysis").textContent = lines.join("\n");
 }
 function addScoreControl(details, round, index, item) {
@@ -194,12 +187,12 @@ function addScoreControl(details, round, index, item) {
   }
   const label = element("label", "문항 점수");
   const select = document.createElement("select");
-  select.append(new Option("자동 채점", ""), ...Array.from({length:11}, (_, i) => new Option(i/2 + "점", i/2)));
+  select.append(new Option("자동 채점", ""), new Option("정답 (5점)", "5"), new Option("오답 (0점)", "0"));
   select.value = round.scores?.[index] ?? "";
   select.onchange = () => {
     round.scores ||= {};
     if (select.value === "") delete round.scores[index];
-    else round.scores[index] = Number(select.value);
+    else round.scores[index] = select.value === "5" ? 5 : 0;
     saveExam();
     const position = allRounds().indexOf(round);
     byId("round-select").options[position].textContent = roundLabel(round, position);
@@ -280,7 +273,7 @@ byId("goal-form").onsubmit = (event) => {
 };
 byId("due-link").onclick = () => {
   byId("due-only").checked = true;
-  byId("review-query").value = byId("review-grade").value = "";
+  byId("review-query").value = "";
   openLearning("review");
 };
 

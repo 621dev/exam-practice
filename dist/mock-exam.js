@@ -27,7 +27,7 @@ const examKey = "exam-practice-mock-v1";
 const examDuration = 150 * 60 * 1000;
 let exam = null;
 try {
-  const saved = JSON.parse(learningStorage.getItem(examKey));
+  const saved = stored(examKey);
   if (saved && Array.isArray(saved.answers) && saved.answers.length === mockQuestions.length && mockQuestions[saved.index]) exam = saved;
 } catch {
   // The exam can still run without browser storage.

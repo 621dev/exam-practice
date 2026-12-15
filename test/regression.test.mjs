@@ -52,7 +52,7 @@ function boot(initial = []) {
   return run;
 }
 
-test("numeric answers preserve decimals and signs, output separators earn partial credit", async () => {
+test("numeric answers preserve decimals and signs, incorrect output separators fail", async () => {
   await boot()(`(async () => {
     await showStudy();
     const question = { topic: "SQL", prompt: "평균을 쓰시오", title: "평균", answer: "1.5", input: "15" };
@@ -61,7 +61,7 @@ test("numeric answers preserve decimals and signs, output separators earn partia
     assert.equal(study.current.grade, "오답");
     study.current = { ...question, exact: true, answer: "7:9", input: "7 9" };
     await gradeStudy(false);
-    assert.equal(study.current.grade, "부분 정답");
+    assert.equal(study.current.grade, "오답");
     assert.equal(automaticScore({answer:"-1.5", exact:true}, "1.5"), 0);
     assert.equal(automaticScore({answer:"1.5", exact:true}, "15"), 0);
   })()`);
@@ -90,8 +90,6 @@ test("generated questions accept exact matches and manual grade corrections", ()
     byId("answer").value = questions.at(-1).answer;
     byId("form").submit({preventDefault() {}});
     assert.equal(learningRows(null)[0].grade, "정답");
-    byId("self-partial").onclick();
-    assert.equal(learningRows(null)[0].grade, "부분 정답");
     byId("self-retry").onclick();
     assert.equal(learningRows(null)[0].grade, "오답");
     assert.equal(state.daily[dayKey()], 1);
@@ -254,7 +252,7 @@ test("study clock records work before grading", async () => {
   })()`);
 });
 
-test("plan uses recent exam losses, partial credit, due dates and timed samples only", () => {
+test("plan uses recent exam losses, due dates and timed samples only", () => {
   boot()(`
     state.examDate = dayKey(Date.now(), 3);
     state.goal = 10;
@@ -270,7 +268,7 @@ test("plan uses recent exam losses, partial credit, due dates and timed samples 
     assert.doesNotMatch(JSON.stringify(plan), /private/);
     state.daily[dayKey()] = 12;
     assert.equal(planSummary(rows, []).remaining, 0);
-    assert.equal(topicStats([{topic:"C",grade:"부분 정답"},{topic:"SQL",grade:"오답"}])[0].topic, "SQL");
+    assert.equal(topicStats([{topic:"C",grade:"정답"},{topic:"SQL",grade:"오답"}])[0].topic, "SQL");
     assert.match(mistakeFocus({input:"1 2",answer:"1:2"}), /표기/);
   `);
 });
@@ -334,8 +332,8 @@ test("local grading skips AI for decisive answers and optional feedback never re
     };
     await check("1", "1", "정답");
     await check("-1.5", "1.5", "오답", false);
-    await check("7:9", "7 9", "부분 정답");
-    await check("7:9", "7:8", "부분 정답");
+    await check("7:9", "7 9", "오답");
+    await check("7:9", "7:8", "오답");
     await check("7:9", "9:7", "오답");
     assert.equal(calls, 0);
     await check("원자성", "atomicity", "정답", false);
@@ -351,5 +349,46 @@ test("local grading skips AI for decisive answers and optional feedback never re
     assert.equal(study.current.grade, "정답");
     assert.equal(study.history.length, 6);
     assert.equal(study.counts.reduce((a,b) => a+b,0), 6);
+  })()`);
+});
+
+test("legacy backups convert incomplete grades once and retain annotations", async () => {
+  await boot()(`
+    (async () => {
+      await showStudy();
+      const data = JSON.parse(JSON.stringify(snapshot()));
+      data[storageKey].entries[0] = {answer:"x",status:"partial"};
+      data[storageKey].annotations = {x:{item:{title:"test"},star:true,note:"keep",source:"test"}};
+      const old = {title:"test",topic:"C",prompt:"test",answer:"1",explain:"test",grade:"부분 정답"};
+      data[studyKey].history = [old];
+      data[studyKey].current = {...old};
+      data[studyKey].counts = [4, 3, 2];
+      data[importKey] = [{...old}];
+      const round = {answers:Array(20).fill("x"),submitted:true,index:0,deadline:1,scores:{0:2.5,1:5,2:0}};
+      data[examKey] = {...round,archive:[{...round,scores:{0:4.5}}]};
+      restore(data);
+      assert.equal(stored(storageKey).entries[0].status,"retry");
+      assert.equal(stored(storageKey).annotations.x.note,"keep");
+      assert.deepEqual(stored(studyKey).counts,[4,5]);
+      assert.equal(stored(studyKey).current.grade,"오답");
+      assert.equal(stored(studyKey).history[0].grade,"오답");
+      assert.equal(stored(importKey)[0].grade,"오답");
+      assert.deepEqual(stored(examKey).scores,{0:0,1:5,2:0});
+      assert.equal(stored(examKey).archive[0].scores[0],0);
+    })()
+`);
+});
+
+test("only full answers score and an invalid AI verdict cannot award points", async () => {
+  await boot()(`(async () => {
+    const item = {answer:"7:9", exact:true};
+    assert.equal(automaticScore(item,"7:9"),5);
+    for (const input of ["7","7:8","7 9",""]) assert.equal(automaticScore(item,input),0);
+    await showStudy();
+    api = async () => ({text:JSON.stringify({grade:"부분 정답",reason:"test"})});
+    study.current = {topic:"이론",title:"test",prompt:"test",answer:"A B",input:"A"};
+    await gradeStudy(false);
+    assert.equal(study.current.grade,"오답");
+    assert.deepEqual(study.counts,[0,1]);
   })()`);
 });
