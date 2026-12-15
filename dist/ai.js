@@ -1,0 +1,141 @@
+"use strict";
+
+let editing = "";
+const serverAvailable = location.protocol === "http:";
+const settingsMessage = byId("settings-message");
+const aiMessage = byId("ai-message");
+const localOnly = "AI 연결을 사용하려면 node server.mjs를 실행하고 표시된 로컬 주소를 여세요.";
+
+async function api(path, payload) {
+  if (!serverAvailable) throw new Error(localOnly);
+  const response = await fetch(path, payload === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+async function run(button, message, action) {
+  button.disabled = true;
+  message.textContent = "처리 중…";
+  try {
+    message.textContent = await action();
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function edit(profile) {
+  editing = profile?.id || "";
+  byId("connection-title").textContent = profile ? "연결 수정" : "새 연결";
+  byId("connection-name").value = profile?.name || "";
+  byId("connection-url").value = profile?.url || "";
+  byId("connection-model").value = profile?.model || "";
+  byId("connection-key").value = "";
+  byId("connection-key").placeholder = profile?.hasKey ? "비워 두면 기존 키 유지" : "키가 필요한 서버만 입력";
+  byId("connection-clear").checked = false;
+  byId("clear-label").hidden = !profile?.hasKey;
+}
+
+function updateConnections(data) {
+  const list = byId("connections");
+  list.replaceChildren();
+  if (!data.profiles.length) list.textContent = "저장된 연결이 없습니다.";
+  for (const profile of data.profiles) {
+    const item = document.createElement("li");
+    item.className = "connection";
+    const title = document.createElement("span");
+    title.textContent = `${profile.name} · ${profile.model}`;
+    item.append(title);
+    const actions = {
+      "수정": () => edit(profile),
+      "테스트": (button) => run(button, settingsMessage, async () => {
+        await api("/api/ai", { task: "test", id: profile.id });
+        return `${profile.name} 연결 성공`;
+      }),
+      "삭제": (button) => {
+        if (!confirm(`“${profile.name}” 연결과 저장된 키를 삭제할까요?`)) return;
+        run(button, settingsMessage, async () => {
+          updateConnections(await api("/api/settings", { action: "delete", id: profile.id }));
+          if (editing === profile.id) edit();
+          return "연결을 삭제했습니다.";
+        });
+      }
+    };
+    for (const [label, action] of Object.entries(actions)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => action(button));
+      item.append(button);
+    }
+    list.append(item);
+  }
+  for (const task of ["generate", "feedback"]) {
+    const select = byId(`${task}-route`);
+    select.replaceChildren(new Option("사용 안 함", ""), ...data.profiles.map((profile) => new Option(profile.name, profile.id)));
+    select.value = data[task];
+  }
+}
+
+byId("settings-toggle").addEventListener("click", async () => {
+  const page = byId("settings-page");
+  page.hidden = !page.hidden;
+  byId("practice-page").hidden = !page.hidden;
+  byId("settings-toggle").textContent = page.hidden ? "AI 설정" : "문제 풀이";
+  if (page.hidden) return byId("title").focus();
+  byId("settings-title").focus();
+  await run(byId("settings-toggle"), settingsMessage, async () => {
+    updateConnections(await api("/api/settings"));
+    return "";
+  });
+});
+
+byId("new-connection").addEventListener("click", () => edit());
+byId("connection-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(event.submitter, settingsMessage, async () => {
+    updateConnections(await api("/api/settings", {
+      action: "profile", id: editing, name: byId("connection-name").value,
+      url: byId("connection-url").value, model: byId("connection-model").value,
+      key: byId("connection-key").value, clear: byId("connection-clear").checked
+    }));
+    edit();
+    return "연결을 저장했습니다.";
+  });
+});
+byId("routing-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(event.submitter, settingsMessage, async () => {
+    updateConnections(await api("/api/settings", {
+      action: "routing", generate: byId("generate-route").value, feedback: byId("feedback-route").value
+    }));
+    return "용도 설정을 저장했습니다.";
+  });
+});
+
+byId("ai-generate").addEventListener("click", (event) => {
+  run(event.currentTarget, aiMessage, async () => {
+    const { question } = await api("/api/ai", {
+      task: "generate", content: { topic: byId("ai-topic").value.trim(), difficulty: byId("ai-difficulty").value }
+    });
+    addGeneratedQuestion(question);
+    return `${questions.length}번에 생성한 문제를 추가했습니다. 문제 목록에서 선택하세요.`;
+  });
+});
+byId("ai-feedback").addEventListener("click", (event) => {
+  const index = state.index;
+  const answer = byId("answer").value.trim();
+  if (!answer) {
+    aiMessage.textContent = "피드백을 받으려면 답안을 입력하세요.";
+    return;
+  }
+  const { title, prompt, material, answer: expected } = questions[index];
+  run(event.currentTarget, aiMessage, async () => {
+    const data = await api("/api/ai", { task: "feedback", content: { title, prompt, material, expected, answer } });
+    return state.index === index ? data.text : "";
+  });
+});

@@ -5,7 +5,10 @@ const storageKey = "exam-practice-v1";
 let state = { index: 0, entries: {} };
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved && questions[saved.index] && saved.entries) state = saved;
+  if (saved?.entries) {
+    if (Array.isArray(saved.generated)) questions.push(...saved.generated);
+    if (questions[saved.index]) state = saved;
+  }
 } catch {
   // The quiz still works when browser storage is unavailable.
 }
@@ -68,8 +71,16 @@ function render(focus = false) {
 function navigate(index) {
   if (!questions[index]) return;
   state.index = index;
+  byId("ai-message").textContent = "";
   save();
   render(true);
+}
+
+function addGeneratedQuestion(question) {
+  questions.push(question);
+  (state.generated ||= []).push(question);
+  save();
+  render();
 }
 
 function setStatus(status) {
