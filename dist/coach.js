@@ -25,10 +25,27 @@ function watchQuestion(mode, enabled) {
   stopClock();
   const item = mode === "study" ? displayedStudy() : state.entries[state.index];
   const label = byId(mode + "-time");
-  label.textContent = item?.elapsed != null ? "풀이 시간 " + duration(item.elapsed) : "";
-  if (!enabled || item?.grade || item?.status || document.hidden || byId("practice-page").hidden) return;
+  const toggle = byId(mode + "-pause");
+  toggle.hidden = !enabled || Boolean(item?.grade || item?.status);
+  toggle.textContent = item?.paused ? "재개" : "중지";
+  toggle.setAttribute("aria-label", "풀이 시간 " + toggle.textContent);
+  label.textContent = item?.elapsed != null || item?.paused ? "풀이 시간 " + duration(item.elapsed || 0) : "";
+  if (toggle.hidden || item?.paused || document.hidden || byId("practice-page").hidden) return;
   practiceClock = { mode, index: state.index, question: item, started: Date.now() };
   paintClock();
+}
+
+for (const mode of ["topic", "study"]) {
+  const toggle = document.getElementById(mode + "-pause");
+  toggle.onclick = () => {
+    if (toggle.hidden || state.mode !== mode) return;
+    stopClock();
+    const item = mode === "study" ? study.current : (state.entries[state.index] ||= {answer: ""});
+    item.paused = !item.paused;
+    if (mode === "study") saveStudy();
+    else save();
+    resumeClock();
+  };
 }
 
 function resumeClock() {

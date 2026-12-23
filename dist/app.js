@@ -156,7 +156,7 @@ byId("answer").addEventListener("input", (event) => {
   event.target.setCustomValidity("");
   const entry = state.entries[state.index] || {};
   state.entries[state.index] = {
-    elapsed: entry.elapsed, answer: event.target.value,
+    elapsed: entry.elapsed, paused: entry.paused, answer: event.target.value,
     counted: entry.counted ?? Boolean(entry.status && entry.status !== "reveal")
   };
   if (entry.status) render(false, true);

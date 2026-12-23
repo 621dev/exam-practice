@@ -199,6 +199,7 @@ pre { max-width: 100%; overflow-wrap: normal; }
 #study-body > .actions:first-child { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
 #study-number { margin: 20px 0 8px; color: var(--green); }
 #study-time, #topic-time { display: inline-block; font-variant-numeric: tabular-nums; }
+.clock-toggle { margin-left: 8px; padding: 2px 9px; font-size: .8rem; line-height: 1.55; color: var(--green); background: var(--soft); border-radius: 7px; vertical-align: middle; }
 #study-message:not(:empty), #study-ready:not(:empty) { margin-bottom: 14px; font-weight: 600; color: var(--green); }
 .solution-heading, .question-row { display: flex; gap: 12px; align-items: center; }
 .solution-heading { font-weight: 700; flex-wrap: wrap; }

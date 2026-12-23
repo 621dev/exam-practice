@@ -18,6 +18,7 @@ class Control {
   addEventListener(name, handler) { this[name] = handler; }
   setAttribute(name, value) { this[name] = value; }
   append(...items) { this.children.push(...items); }
+  insertRow() { return { insertCell: () => new Control() }; }
   replaceChildren(...items) { this.children = items; }
   setCustomValidity() {}
   focus() {}
@@ -495,6 +496,35 @@ test("question and explanation progress appears locally, blocks duplicates and c
       assert.equal(local.dataset.state, "error");
       assert.equal(local.textContent, "offline");
       assert.equal(field(id).disabled, false);
+    }
+  })()`);
+});
+
+test("manual pause survives rerenders and excludes paused time in both practice modes", async () => {
+  await boot()(`(async () => {
+    let now = practiceClock.started;
+    Date.now = () => now;
+    for (const mode of ["topic", "study"]) {
+      if (mode === "study") {
+        await showStudy();
+        await field("next").click();
+      }
+      const toggle = byId(mode + "-pause");
+      now += 3000;
+      toggle.onclick();
+      assert.equal(toggle.textContent, "재개");
+      if (mode === "topic") byId("answer").input({target:byId("answer")});
+      now += 60000;
+      resumeClock();
+      assert.equal(practiceClock, null);
+      assert.equal(byId(mode + "-time").textContent, "풀이 시간 0분 3초");
+      toggle.onclick();
+      assert.equal(toggle.textContent, "중지");
+      now += 2000;
+      if (mode === "topic") setStatus("retry");
+      else await field("skip").click();
+      assert.equal(toggle.hidden, true);
+      assert.equal(byId(mode + "-time").textContent, "풀이 시간 0분 5초");
     }
   })()`);
 });
