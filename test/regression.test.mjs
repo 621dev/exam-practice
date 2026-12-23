@@ -528,3 +528,21 @@ test("manual pause survives rerenders and excludes paused time in both practice 
     }
   })()`);
 });
+
+test("study heading shows difficulty and clears verification when browsing history", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    study.current = { number:99, topic:"SQL", level:"중상", verified:true };
+    study.history = [{number:98, topic:"Python", level:"하", grade:"정답"}];
+    renderStudy();
+    assert.equal(field("number").textContent, "문제 99");
+    assert.equal(field("topic").textContent, "SQL");
+    assert.equal(field("level-name").textContent, "중상");
+    assert.equal(field("meter").children.filter(bar => bar.style.opacity === "1").length, 4);
+    assert.equal(field("verified").hidden, false);
+    field("prev").onclick();
+    assert.equal(field("verified").hidden, true);
+    assert.equal(field("level-name").textContent, "하");
+    assert.equal(field("topic").textContent, "Python");
+  })()`);
+});

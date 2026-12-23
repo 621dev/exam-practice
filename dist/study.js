@@ -180,7 +180,18 @@ function renderStudy() {
   field("next").hidden = Boolean(current);
   field("body").hidden = !current;
   if (!current) return;
-  field("number").textContent = `문제 ${current.number} · ${current.topic} · ${current.level}` + (current.verified ? " · AI 검증 완료" : "");
+  field("number").textContent = `문제 ${current.number}`;
+  field("topic").textContent = current.topic;
+  field("level-name").textContent = current.level || "미지정";
+  const level = stages.indexOf(current.level);
+  field("meter").hidden = level < 0;
+  field("meter").replaceChildren(...stages.map((_, i) => {
+    const bar = document.createElement("span");
+    bar.style.height = (6 + i * 2) + "px";
+    bar.style.opacity = i <= level ? "1" : ".22";
+    return bar;
+  }));
+  field("verified").hidden = !current.verified;
   field("prompt").textContent = current.prompt;
   showMaterial(field("material"), current.material);
   field("tools").replaceChildren(annotationTools(current, "맞춤 " + current.number + "번"));

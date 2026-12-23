@@ -127,7 +127,19 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
           <button id="study-return" type="button" hidden>현재 문제로 돌아가기</button>
           <span id="study-position" class="quiet" role="status"></span>
         </div>
-        <h2 id="study-number"></h2><p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
+        <div class="study-heading">
+          <h2 id="study-number"></h2>
+          <div class="study-badges">
+            <span id="study-topic"></span>
+            <span id="study-level"><span class="level-meter" id="study-meter" aria-hidden="true"></span><span id="study-level-name"></span></span>
+            <span id="study-verified" hidden>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.6"/><path d="m5 8 2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>AI 검증 완료
+            </span>
+          </div>
+        </div>
+        <p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
         <span class="quiet" id="study-time"></span><button type="button" class="clock-toggle" id="study-pause" hidden>중지</button><div id="study-tools"></div>
         <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
         <p id="study-help" class="ai-text"></p>
