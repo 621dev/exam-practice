@@ -76,7 +76,7 @@ function itemKey(item) {
   return JSON.stringify([item.prompt || item.title, item.material || ""]);
 }
 
-function annotationTools(item, source) {
+function annotationTools(item, source, { inline = false } = {}) {
   const key = itemKey(item);
   const container = document.createElement("div");
   container.className = "annotations";
@@ -84,7 +84,7 @@ function annotationTools(item, source) {
   const toggle = document.createElement("button");
   star.type = toggle.type = "button";
   const note = document.createElement("textarea");
-  note.hidden = true;
+  note.hidden = !inline;
   note.placeholder = "풀이 팁이나 헷갈린 부분을 적어보세요. 자동 저장됩니다.";
   note.setAttribute("aria-label", "개인 메모");
   note.value = state.annotations?.[key]?.note || "";
@@ -120,7 +120,12 @@ function annotationTools(item, source) {
   };
   note.oninput = () => write(Boolean(state.annotations?.[key]?.star));
   refresh();
-  container.append(star, toggle, note);
+  if (inline) {
+    const label = document.createElement("label");
+    label.htmlFor = note.id = "study-note";
+    label.textContent = "개인 메모";
+    container.append(label, star, note);
+  } else container.append(star, toggle, note);
   return container;
 }
 

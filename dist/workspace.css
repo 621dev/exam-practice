@@ -195,7 +195,27 @@ pre { max-width: 100%; overflow-wrap: normal; }
 .result pre { overflow-wrap: anywhere; }
 #metrics .card:nth-child(3) strong { color: var(--danger); }
 #metrics .card:nth-child(4) strong { color: var(--ink); }
-:is(#study-page,#settings-page) { max-width: 1060px; margin-inline: auto; }
+#settings-page { max-width: 1060px; margin-inline: auto; }
+.study-columns {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+  column-gap: var(--gutter); grid-template-rows: auto 1fr; align-items: start;
+}
+.study-problem { min-width: 0; }
+.study-writing {
+  grid-area: 1 / 2 / 3 / 3; min-width: 0; order: 0; padding: 16px;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 12px;
+}
+.study-writing .annotations { align-items: center; justify-content: space-between; margin: 0; }
+.study-writing .annotations label { margin: 0; }
+.study-writing .annotations textarea { min-height: 115px; }
+#study-work { min-height: 170px; }
+.study-writing textarea { line-height: 1.65; }
+.study-writing small { font-weight: 400; }
+@media (max-width: 980px) {
+  .study-columns { display: block; }
+  .study-writing { margin-top: 16px; padding: 12px; }
+  .study-writing .annotations textarea, #study-work { min-height: 84px; }
+}
 #study-body > .actions:first-child { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
 .study-heading {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;

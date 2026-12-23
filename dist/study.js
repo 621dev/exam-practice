@@ -194,7 +194,7 @@ function renderStudy() {
   field("verified").hidden = !current.verified;
   field("prompt").textContent = current.prompt;
   showMaterial(field("material"), current.material);
-  field("tools").replaceChildren(annotationTools(current, "맞춤 " + current.number + "번"));
+  field("tools").replaceChildren(annotationTools(current, "맞춤 " + current.number + "번", { inline: true }));
   field("help").textContent = current.help ? current.hint + (current.excluded ? " (채점 제외)" : " (개념 설명 후)") : "";
   for (const id of ["answer", "work"]) {
     field(id).value = current[id === "answer" ? "input" : "work"] || "";

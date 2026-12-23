@@ -139,13 +139,21 @@ fieldset{border:0;padding:0;margin:0;min-width:0}fieldset+fieldset{margin-top:24
             </span>
           </div>
         </div>
-        <p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
-        <span class="quiet" id="study-time"></span><button type="button" class="clock-toggle" id="study-pause" hidden>중지</button><div id="study-tools"></div>
-        <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
-        <p id="study-help" class="ai-text"></p>
-        <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
-        <label for="study-work">풀이 과정 (선택)</label><textarea id="study-work"></textarea>
-        <div class="actions"><button id="study-grade" class="primary">채점하기</button><button id="study-skip">모르겠다 · 넘어가기</button></div>
+        <div class="study-columns">
+          <div class="study-problem">
+            <p class="prompt" id="study-prompt"></p><pre id="study-material"></pre>
+            <span class="quiet" id="study-time"></span><button type="button" class="clock-toggle" id="study-pause" hidden>중지</button>
+            <div class="actions"><button id="study-hint">개념 설명</button><button id="study-learn">처음 배우는 개념</button></div>
+            <p id="study-help" class="ai-text"></p>
+            <label for="study-answer">답안</label><textarea id="study-answer" spellcheck="false"></textarea>
+          </div>
+          <aside class="study-writing" aria-label="메모와 풀이 과정">
+            <div id="study-tools"></div>
+            <label for="study-work">풀이 과정 <small class="quiet">(선택)</small></label>
+            <textarea id="study-work" placeholder="계산 과정이나 변수의 변화를 적어보세요."></textarea>
+          </aside>
+          <div class="actions study-submit"><button id="study-grade" class="primary">채점하기</button><button id="study-skip">모르겠다 · 넘어가기</button></div>
+        </div>
         <section class="result" id="study-result" hidden>
           <div class="solution-heading"><strong id="study-grade-label"></strong>모범 답안</div>
           <pre id="study-solution"></pre><p id="study-reason" class="ai-text"></p>

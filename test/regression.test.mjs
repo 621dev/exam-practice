@@ -546,3 +546,26 @@ test("study heading shows difficulty and clears verification when browsing histo
     assert.equal(field("topic").textContent, "Python");
   })()`);
 });
+
+test("study writing panel keeps editable notes separate from graded work and drafts", async () => {
+  await boot()(`(async () => {
+    await showStudy();
+    const note = () => field("tools").children[0].children[2];
+    study.history = [{number:1, prompt:"first",grade:"정답", work:"old work"}];
+    study.current = {number:2,prompt:"second",work:"draft"};
+    renderStudy();
+    assert.equal(note().hidden, false);
+    note().value = "second note";
+    note().oninput();
+    field("prev").onclick();
+    assert.equal(note().value, "");
+    assert.equal(field("work").value, "old work");
+    assert.ok(field("work").readOnly);
+    note().value = "first note";
+    note().oninput();
+    field("return").onclick();
+    assert.equal(note().value, "second note");
+    assert.equal(field("work").value, "draft");
+    assert.equal(field("work").readOnly, false);
+  })()`);
+});
